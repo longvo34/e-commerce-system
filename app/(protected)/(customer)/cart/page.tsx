@@ -1,40 +1,141 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import {
+  getCart,
+  clearCart,
+  updateCartItem,
+  removeCartItem,
+} from "@/services/cart";
 
-interface CartItem {
-  id: number;
-  name?: string;
-  price?: number;
-  quantity: number;
-}
+import type { CartItem } from "@/types/cart";
 
 export default function CartPage() {
-  const [cartItems, setCartItems] = useState<CartItem[]>([
-    {
-      id: 1,
-      quantity: 1,
-    },
-  ]);
+  const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [subtotal, setSubtotal] = useState(0);
 
-  const updateQuantity = (id: number, delta: number) => {
-    setCartItems((prev) =>
-      prev
-        .map((item) => {
-          if (item.id === id) {
-            const newQty = item.quantity + delta;
-            return newQty > 0 ? { ...item, quantity: newQty } : null;
-          }
-          return item;
-        })
-        .filter(Boolean) as CartItem[]
-    );
-  };
+  const [clearing, setClearing] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
-  const removeItem = (id: number) => {
-    setCartItems((prev) => prev.filter((item) => item.id !== id));
-  };
+  const [updatingItemId, setUpdatingItemId] = useState<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadCart() {
+      setLoading(true);
+      setError("");
+
+      try {
+        const data = await getCart();
+
+        if (cancelled) return;
+
+        setSubtotal(data.subtotal);
+        setCartItems(data.items);
+      } catch (err) {
+        if (cancelled) return;
+
+        setError(
+          err instanceof Error ? err.message : "Không thể tải giỏ hàng.",
+        );
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void loadCart();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
+
+  //flag
+  async function handleClearCart() {
+    if (
+      clearing ||
+      updatingItemId !== null ||
+      !window.confirm("Bạn muốn xóa toàn bộ giỏ hàng?")
+    ) {
+      return;
+    }
+
+    setClearing(true);
+    setActionError("");
+
+    try {
+      await clearCart();
+      setCartItems([]);
+      setReloadKey((prev) => prev + 1);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Không thể xóa giỏ hàng.",
+      );
+    } finally {
+      setClearing(false);
+    }
+  }
+
+  // PATCH /cart/items/{itemId}
+  async function updateQuantity(
+    id: number,
+    currentQuantity: number,
+    delta: number,
+  ) {
+    const newQuantity = currentQuantity + delta;
+
+    if (newQuantity < 1 || updatingItemId !== null || clearing) {
+      return;
+    }
+
+    setUpdatingItemId(id);
+    setActionError("");
+
+    try {
+      await updateCartItem(id, { quantity: newQuantity });
+
+      // GET lại giỏ hàng sau khi cập nhật thành công
+      setReloadKey((prev) => prev + 1);
+    } catch (err) {
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : "Không thể cập nhật số lượng sản phẩm.",
+      );
+    } finally {
+      setUpdatingItemId(null);
+    }
+  }
+
+  // DELETE /cart/items/{itemId}
+  async function removeItem(id: number) {
+    if (updatingItemId !== null || clearing) {
+      return;
+    }
+
+    setUpdatingItemId(id);
+    setActionError("");
+
+    try {
+      await removeCartItem(id);
+
+      // GET lại giỏ hàng sau khi xóa thành công
+      setReloadKey((prev) => prev + 1);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Không thể xóa sản phẩm.",
+      );
+    } finally {
+      setUpdatingItemId(null);
+    }
+  }
 
   return (
     <div className="w-full bg-background text-foreground py-12 sm:py-16">
@@ -51,8 +152,21 @@ export default function CartPage() {
             Tiếp tục mua sắm
           </Link>
         </div>
-
-        {cartItems.length === 0 ? (
+        {actionError && (
+          <div
+            role="alert"
+            className="mb-6 rounded-lg border border-destructive/30 p-4 text-sm text-destructive"
+          >
+            {actionError}
+          </div>
+        )}
+        {loading ? (
+          <div className="py-20 text-center">Đang tải giỏ hàng...</div>
+        ) : error ? (
+          <div className="py-20 text-center text-destructive" role="alert">
+            {error}
+          </div>
+        ) : cartItems.length === 0 ? (
           <div className="text-center py-20 rounded-2xl border border-dashed border-border bg-card">
             <p className="text-base font-semibold text-foreground">
               Giỏ hàng của bạn đang trống
@@ -97,19 +211,23 @@ export default function CartPage() {
                       {/* Product Image Placeholder */}
                       <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-muted border border-border/40 flex-shrink-0" />
                       <div>
+                        <p className="mb-2 text-sm font-semibold text-foreground">
+                          {item.product.productName}
+                        </p>
                         <button
                           type="button"
                           onClick={() => removeItem(item.id)}
-                          className="text-xs text-foreground underline underline-offset-2 hover:opacity-70 transition-opacity"
+                          disabled={updatingItemId !== null || clearing}
+                          className="text-xs text-foreground underline underline-offset-2 hover:opacity-70 transition-opacity disabled:opacity-50"
                         >
                           Xoá
                         </button>
                       </div>
                     </div>
 
-                    {/* Unit Price Column (placeholder) */}
+                    {/* Unit Price Column */}
                     <div className="hidden sm:block sm:col-span-2 text-center text-sm font-medium text-foreground">
-                      {/* Price can be rendered here */}
+                      {Number(item.product.price).toLocaleString("vi-VN")} ₫
                     </div>
 
                     {/* Quantity Stepper Column (+ 1 -) */}
@@ -117,7 +235,10 @@ export default function CartPage() {
                       <div className="inline-flex items-center justify-between rounded-xl border border-border bg-background px-3 sm:px-4 py-2 min-w-[5.5rem] sm:min-w-[6.5rem]">
                         <button
                           type="button"
-                          onClick={() => updateQuantity(item.id, 1)}
+                          onClick={() =>
+                            updateQuantity(item.id, item.quantity, 1)
+                          }
+                          disabled={updatingItemId !== null || clearing}
                           className="text-sm font-medium text-foreground hover:opacity-70 transition-opacity px-1"
                         >
                           +
@@ -127,7 +248,14 @@ export default function CartPage() {
                         </span>
                         <button
                           type="button"
-                          onClick={() => updateQuantity(item.id, -1)}
+                          onClick={() =>
+                            updateQuantity(item.id, item.quantity, -1)
+                          }
+                          disabled={
+                            updatingItemId !== null ||
+                            clearing ||
+                            item.quantity <= 1
+                          }
                           className="text-sm font-medium text-foreground hover:opacity-70 transition-opacity px-1"
                         >
                           -
@@ -137,7 +265,10 @@ export default function CartPage() {
 
                     {/* Total Price Column */}
                     <div className="col-span-3 sm:col-span-2 text-right text-sm font-medium text-foreground">
-                      {/* Total price can be rendered here */}
+                      {(
+                        Number(item.product.price) * item.quantity
+                      ).toLocaleString("vi-VN")}{" "}
+                      ₫
                     </div>
                   </div>
                 ))}
@@ -150,12 +281,23 @@ export default function CartPage() {
                 <h3 className="text-base sm:text-lg font-bold text-foreground">
                   Tạm tính
                 </h3>
+                <p className="mt-2 text-xl font-bold text-foreground">
+                  {subtotal.toLocaleString("vi-VN")} ₫
+                </p>
                 <p className="text-xs text-muted-foreground mt-1">
                   Thuế và phí giao hàng được tính ở bước tiếp theo
                 </p>
               </div>
 
               <div>
+                <button
+                  type="button"
+                  onClick={handleClearCart}
+                  disabled={clearing || updatingItemId !== null}
+                  className="rounded-xl border border-border px-5 py-3 text-sm font-medium hover:bg-muted disabled:opacity-50"
+                >
+                  {clearing ? "Đang xóa..." : "Xóa toàn bộ"}
+                </button>
                 <Link
                   href="/profile-confirmation"
                   className="inline-block rounded-xl bg-primary px-8 py-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90 transition-colors shadow-xs text-center min-w-[8rem]"
