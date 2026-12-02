@@ -8,6 +8,8 @@ export function proxy(request: NextRequest) {
 
   const isProtectedRoute =
     pathname.startsWith("/cart") ||
+    pathname.startsWith("/order-confirmation") ||
+    pathname.startsWith("/profile-confirmation") ||
     pathname.startsWith("/profile") ||
     pathname.startsWith("/orders") ||
     pathname.startsWith("/payment") ||

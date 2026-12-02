@@ -1,38 +1,53 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Search, User, ShoppingBag, Menu, X, LogOut, LayoutDashboard } from "lucide-react";
 
 interface HeaderProps {
   cartItemCount?: number;
 }
 
+const USER_AUTH_EVENT = "header-auth-change";
+
+function subscribeUserRole(callback: () => void) {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener("storage", callback);
+  window.addEventListener(USER_AUTH_EVENT, callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(USER_AUTH_EVENT, callback);
+  };
+}
+
+function getUserRoleSnapshot(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const storedUser = localStorage.getItem("user");
+    if (!storedUser) return null;
+    const parsed = JSON.parse(storedUser);
+    return typeof parsed?.role === "string" ? parsed.role : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function Header({ cartItemCount = 0 }: HeaderProps) {
+  const pathname = usePathname();
   const router = useRouter();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [userRole, setUserRole] = useState<string | null>(null);
+  const userRole = useSyncExternalStore(
+    subscribeUserRole,
+    getUserRoleSnapshot,
+    () => null
+  );
 
   const profileMenuRef = useRef<HTMLDivElement>(null);
 
-  // Lấy role của user từ localStorage khi mount
-  useEffect(() => {
-    try {
-      const storedUser = localStorage.getItem("user");
-      if (storedUser) {
-        const parsed = JSON.parse(storedUser);
-        setUserRole(parsed.role || null);
-      }
-    } catch {
-      setUserRole(null);
-    }
-  }, []);
-
-  // Close profile dropdown when clicking outside
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (
@@ -68,7 +83,7 @@ export default function Header({ cartItemCount = 0 }: HeaderProps) {
     // 2. Xóa localStorage
     localStorage.removeItem("accessToken");
     localStorage.removeItem("user");
-    setUserRole(null);
+    window.dispatchEvent(new Event(USER_AUTH_EVENT));
 
     // 3. Chuyển về trang đăng nhập và làm mới dữ liệu
     router.push("/login");
@@ -89,21 +104,30 @@ export default function Header({ cartItemCount = 0 }: HeaderProps) {
           </div>
 
           <nav className="hidden md:flex items-center gap-8 lg:gap-10">
-            {navLinks.map((item) => (
-              <Link
-                key={item.label}
-                href={item.href}
-                onClick={(e) => {
-                  if (item.isSearchTrigger) {
-                    e.preventDefault();
-                    setIsSearchOpen((prev) => !prev);
-                  }
-                }}
-                className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
-              >
-                {item.label}
-              </Link>
-            ))}
+            {navLinks.map((item) => {
+              const isActive =
+                !item.isSearchTrigger &&
+                (pathname === item.href || pathname?.startsWith(`${item.href}/`));
+              return (
+                <Link
+                  key={item.label}
+                  href={item.href}
+                  onClick={(e) => {
+                    if (item.isSearchTrigger) {
+                      e.preventDefault();
+                      setIsSearchOpen((prev) => !prev);
+                    }
+                  }}
+                  className={`text-sm transition-colors ${
+                    isActive
+                      ? "font-semibold text-foreground"
+                      : "font-medium text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
           </nav>
 
           {/* Action Icons (Search, User, Cart) */}
@@ -169,8 +193,8 @@ export default function Header({ cartItemCount = 0 }: HeaderProps) {
                   {(userRole === "ADMIN" ||
                     userRole === "PRODUCT_STAFF" ||
                     userRole === "INVENTORY_STAFF") && (
-                    <div className="my-1 border-t border-border" />
-                  )}
+                      <div className="my-1 border-t border-border" />
+                    )}
 
                   <Link
                     href="/profile"
@@ -263,21 +287,30 @@ export default function Header({ cartItemCount = 0 }: HeaderProps) {
       {/* Mobile Dropdown Navigation */}
       {isMobileMenuOpen && (
         <div className="md:hidden border-t border-border bg-background px-4 pt-3 pb-6 space-y-2">
-          {navLinks.map((item) => (
-            <Link
-              key={item.label}
-              href={item.href}
-              onClick={() => {
-                setIsMobileMenuOpen(false);
-                if (item.isSearchTrigger) {
-                  setIsSearchOpen(true);
-                }
-              }}
-              className="block px-3 py-2 rounded-md text-base font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-            >
-              {item.label}
-            </Link>
-          ))}
+          {navLinks.map((item) => {
+            const isActive =
+              !item.isSearchTrigger &&
+              (pathname === item.href || pathname?.startsWith(`${item.href}/`));
+            return (
+              <Link
+                key={item.label}
+                href={item.href}
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  if (item.isSearchTrigger) {
+                    setIsSearchOpen(true);
+                  }
+                }}
+                className={`block px-3 py-2 rounded-md text-base transition-colors ${
+                  isActive
+                    ? "bg-muted font-semibold text-foreground"
+                    : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
           <div className="pt-2 border-t border-border">
             <Link
               href="/profile"
