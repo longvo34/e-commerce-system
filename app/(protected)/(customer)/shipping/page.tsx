@@ -57,18 +57,16 @@ export default function ShippingPage() {
               {steps.map((step, idx) => (
                 <div key={step.number} className="flex items-center gap-2">
                   <div
-                    className={`flex items-center gap-1.5 ${
-                      step.active
+                    className={`flex items-center gap-1.5 ${step.active
                         ? "text-foreground font-semibold"
                         : "text-muted-foreground"
-                    }`}
+                      }`}
                   >
                     <span
-                      className={`w-5 h-5 rounded-full text-xs flex items-center justify-center font-bold ${
-                        step.active
+                      className={`w-5 h-5 rounded-full text-xs flex items-center justify-center font-bold ${step.active
                           ? "bg-foreground text-background"
                           : "bg-muted text-muted-foreground"
-                      }`}
+                        }`}
                     >
                       {step.number}
                     </span>
@@ -141,11 +139,10 @@ export default function ShippingPage() {
                 >
                   <div className="flex items-center gap-3">
                     <span
-                      className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
-                        selectedShipping === "standard"
+                      className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${selectedShipping === "standard"
                           ? "border-foreground"
                           : "border-muted-foreground"
-                      }`}
+                        }`}
                     >
                       {selectedShipping === "standard" && (
                         <span className="w-2 h-2 rounded-full bg-foreground" />
@@ -155,9 +152,7 @@ export default function ShippingPage() {
                       Giao hàng tiêu chuẩn
                     </span>
                   </div>
-                  <span className="text-sm font-medium text-foreground">
-                    Miễn phí
-                  </span>
+
                 </label>
               </div>
             </div>
