@@ -33,5 +33,12 @@ export interface VoucherCheckResponse {
   valid: boolean;
   message: string;
   voucher?: VoucherItem;
+  id?: number;
+  code?: string;
+  discountValue?: number;
+  conditions?: string;
+  validFrom?: string;
+  validTo?: string;
+  status?: VoucherStatus;
   [key: string]: unknown;
 }
