@@ -1,13 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronRight } from "lucide-react";
+import { getMyProfile, parseUserProfile } from "@/services/auth/profile.service";
 
 export default function ProfileConfirmationPage() {
   const router = useRouter();
-  const [discountCode, setDiscountCode] = useState("");
+  const [contactEmail, setContactEmail] = useState("");
+  const [contactError, setContactError] = useState("");
+  const [profileLoading, setProfileLoading] = useState(true);
 
   const [streetAddress, setStreetAddress] = useState("");
   const [city, setCity] = useState("");
@@ -15,7 +18,31 @@ export default function ProfileConfirmationPage() {
   const [otherProvince, setOtherProvince] = useState("");
   const [addressError, setAddressError] = useState("");
 
+  useEffect(() => {
+    let cancelled = false;
+    const saved = sessionStorage.getItem("checkoutContactEmail")?.trim();
+    if (saved) setContactEmail(saved);
+    async function loadProfile() {
+      try {
+        const data = parseUserProfile(await getMyProfile());
+        if (!cancelled && !saved) setContactEmail(data.email);
+      } catch {
+        if (!cancelled && !saved) setContactError("Không tải được email mặc định. Vui lòng nhập email.");
+      } finally {
+        if (!cancelled) setProfileLoading(false);
+      }
+    }
+    void loadProfile();
+    return () => { cancelled = true; };
+  }, []);
+
   const handleContinueShipping = () => {
+    const email = contactEmail.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setContactError("Vui lòng nhập email liên hệ hợp lệ.");
+      return;
+    }
+    setContactError("");
     const street = streetAddress.trim();
     const cityName = city.trim();
 
@@ -42,6 +69,7 @@ export default function ProfileConfirmationPage() {
     );
 
     sessionStorage.setItem("checkoutShippingAddress", shippingAddress);
+    sessionStorage.setItem("checkoutContactEmail", email);
 
     setAddressError("");
     router.push("/shipping");
@@ -99,10 +127,15 @@ export default function ProfileConfirmationPage() {
 
               <div>
                 <input
-                  type="text"
-                  placeholder="Email hoặc số điện thoại"
-                  className="w-full rounded-lg border border-input bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-all"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="Email liên hệ"
+                  value={contactEmail}
+                  onChange={(e) => { setContactEmail(e.target.value); setContactError(""); }}
+                  disabled={profileLoading}
+                  className="w-full rounded-lg border border-input bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-all disabled:opacity-50"
                 />
+                {contactError && <p role="alert" className="mt-2 text-sm text-destructive">{contactError}</p>}
               </div>
 
               <div className="mt-3 flex items-center gap-2">
@@ -261,22 +294,6 @@ export default function ProfileConfirmationPage() {
                   </span>
                 </div>
                 <div className="flex-1"></div>
-              </div>
-
-              <div className="flex items-center gap-2 pt-2">
-                <input
-                  type="text"
-                  value={discountCode}
-                  onChange={(e) => setDiscountCode(e.target.value)}
-                  placeholder="Mã ưu đãi"
-                  className="flex-1 rounded-lg border border-input bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-all"
-                />
-                <button
-                  type="button"
-                  className="rounded-lg bg-muted text-muted-foreground hover:bg-muted/80 px-5 py-2.5 text-sm font-medium transition-colors"
-                >
-                  Áp dụng
-                </button>
               </div>
 
               <div className="space-y-3 pt-4 border-t border-border text-sm">

@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useEffect } from "react";
 import { Package, Search, ChevronDown, ChevronUp } from "lucide-react";
-import { getMyOrders } from "@/services/orders";
+import { cancelMyOrder, getMyOrders } from "@/services/orders";
 import type {
   CustomerOrder,
   OrderStatus as BackendOrderStatus,
@@ -101,6 +101,29 @@ export default function OrderHistoryPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [cancelId, setCancelId] = useState<string | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelLoading, setCancelLoading] = useState(false);
+  const [cancelError, setCancelError] = useState("");
+  const [cancelMessage, setCancelMessage] = useState("");
+
+  async function confirmCancel(orderId: string) {
+    if (cancelLoading) return;
+    if (!cancelReason.trim()) { setCancelError("Vui lòng nhập lý do hủy."); return; }
+    setCancelLoading(true);
+    setCancelError("");
+    setCancelMessage("");
+    try {
+      await cancelMyOrder(Number(orderId), { reason: cancelReason.trim() });
+      const latest = await getMyOrders();
+      setOrders(latest.map(mapCustomerOrder));
+      setCancelId(null);
+      setCancelReason("");
+      setCancelMessage(`Đã hủy đơn #${orderId}.`);
+    } catch (err) {
+      setCancelError(err instanceof Error ? err.message : "Không thể hủy đơn hàng.");
+    } finally { setCancelLoading(false); }
+  }
 
   // GET /orders/my
   useEffect(() => {
@@ -215,6 +238,7 @@ export default function OrderHistoryPage() {
             {error}
           </div>
         )}
+        {cancelMessage && <p role="status" className="mb-3 text-sm">{cancelMessage}</p>}
         <div className="space-y-5">
           {!loading &&
             !error &&
@@ -275,6 +299,18 @@ export default function OrderHistoryPage() {
                       </p>
                     </div>
 
+                    {order.status === "Pending" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCancelId(order.id);
+                          setCancelReason("");
+                          setCancelError("");
+                          setCancelMessage("");
+                        }}
+                        className="rounded-lg border border-destructive/40 px-4 py-2 text-sm text-destructive"
+                      >Hủy đơn</button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setExpanded(isExpanded ? null : order.id)}
@@ -290,6 +326,17 @@ export default function OrderHistoryPage() {
                     </button>
                   </div>
 
+                  {cancelId === order.id && (
+                    <div className="space-y-3 border-t border-border p-5">
+                      <label className="block text-sm font-medium" htmlFor={`reason-${order.id}`}>Lý do hủy đơn #{order.id}</label>
+                      <textarea id={`reason-${order.id}`} className="w-full rounded-lg border border-input bg-background p-3 text-sm" rows={3} value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} disabled={cancelLoading} placeholder="Nhập lý do hủy đơn" />
+                      {cancelError && <p role="alert" className="text-sm text-destructive">{cancelError}</p>}
+                      <div className="flex gap-3">
+                        <button onClick={() => void confirmCancel(order.id)} disabled={cancelLoading || !cancelReason.trim()} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground disabled:opacity-50">{cancelLoading ? "Đang hủy..." : "Xác nhận hủy"}</button>
+                        <button onClick={() => { setCancelId(null); setCancelError(""); }} disabled={cancelLoading} className="rounded-lg border border-border px-4 py-2 text-sm">Không hủy</button>
+                      </div>
+                    </div>
+                  )}
                   {isExpanded && (
                     <div className="space-y-3 border-t border-border bg-muted/30 p-5 text-sm">
                       <h3 className="font-semibold">Chi tiết đơn hàng</h3>

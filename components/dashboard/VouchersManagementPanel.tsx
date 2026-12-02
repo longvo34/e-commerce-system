@@ -56,7 +56,10 @@ export default function VouchersManagementPanel() {
   const [submitting, setSubmitting] = useState(false);
   const [actionLoadingId, setActionLoadingId] = useState<number | null>(null);
 
-  const showNotification = (type: "success" | "error" | "info", message: string) => {
+  const showNotification = (
+    type: "success" | "error" | "info",
+    message: string,
+  ) => {
     setNotification({ type, message });
     setTimeout(() => {
       setNotification((prev) => (prev?.message === message ? null : prev));
@@ -68,7 +71,7 @@ export default function VouchersManagementPanel() {
     setLoading(true);
     try {
       const data = await getVouchers(
-        statusFilter === "ALL" ? undefined : (statusFilter as VoucherStatus)
+        statusFilter === "ALL" ? undefined : (statusFilter as VoucherStatus),
       );
       if (Array.isArray(data)) {
         setVouchers(data);
@@ -76,7 +79,10 @@ export default function VouchersManagementPanel() {
         setVouchers([]);
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Không thể tải danh sách mã giảm giá";
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Không thể tải danh sách mã giảm giá";
       showNotification("error", msg);
       setVouchers([]);
     } finally {
@@ -122,7 +128,9 @@ export default function VouchersManagementPanel() {
       code: v.code,
       discountValue: String(v.discountValue),
       conditions: v.conditions || "",
-      validFrom: v.validFrom ? new Date(v.validFrom).toISOString().slice(0, 16) : "",
+      validFrom: v.validFrom
+        ? new Date(v.validFrom).toISOString().slice(0, 16)
+        : "",
       validTo: v.validTo ? new Date(v.validTo).toISOString().slice(0, 16) : "",
     });
     setModalMode("edit");
@@ -158,7 +166,10 @@ export default function VouchersManagementPanel() {
           validTo: new Date(formData.validTo).toISOString(),
         };
         await createVoucher(payload);
-        showNotification("success", `Tạo mã giảm giá ${payload.code} thành công!`);
+        showNotification(
+          "success",
+          `Tạo mã giảm giá ${payload.code} thành công!`,
+        );
       } else if (modalMode === "edit" && editingVoucherId) {
         const payload: UpdateVoucherPayload = {
           code: formData.code.trim().toUpperCase(),
@@ -174,7 +185,10 @@ export default function VouchersManagementPanel() {
       setIsModalOpen(false);
       fetchVouchers();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Thao tác thất bại, vui lòng thử lại!";
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Thao tác thất bại, vui lòng thử lại!";
       showNotification("error", msg);
     } finally {
       setSubmitting(false);
@@ -194,7 +208,10 @@ export default function VouchersManagementPanel() {
       }
       fetchVouchers();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Không thể thay đổi trạng thái mã giảm giá";
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Không thể thay đổi trạng thái mã giảm giá";
       showNotification("error", msg);
     } finally {
       setActionLoadingId(null);
@@ -225,13 +242,19 @@ export default function VouchersManagementPanel() {
             notification.type === "success"
               ? NOTIFICATION_THEME.success
               : notification.type === "error"
-              ? NOTIFICATION_THEME.error
-              : NOTIFICATION_THEME.info
+                ? NOTIFICATION_THEME.error
+                : NOTIFICATION_THEME.info
           }`}
         >
-          {notification.type === "success" && <CheckCircle2 className="w-4 h-4 flex-shrink-0" />}
-          {notification.type === "error" && <XCircle className="w-4 h-4 flex-shrink-0" />}
-          {notification.type === "info" && <AlertCircle className="w-4 h-4 flex-shrink-0" />}
+          {notification.type === "success" && (
+            <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
+          )}
+          {notification.type === "error" && (
+            <XCircle className="w-4 h-4 flex-shrink-0" />
+          )}
+          {notification.type === "info" && (
+            <AlertCircle className="w-4 h-4 flex-shrink-0" />
+          )}
           <span className="font-medium">{notification.message}</span>
         </div>
       )}
@@ -244,7 +267,8 @@ export default function VouchersManagementPanel() {
             Chương trình giảm giá & Mã khuyến mãi (Admin)
           </h3>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Quản lý mã voucher, mức giảm, điều kiện áp dụng và thời hạn hiệu lực.
+            Quản lý mã voucher, mức giảm, điều kiện áp dụng và thời hạn hiệu
+            lực.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -254,7 +278,9 @@ export default function VouchersManagementPanel() {
             className="p-2 rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors disabled:opacity-50"
             title="Làm mới danh sách"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-primary" : ""}`} />
+            <RefreshCw
+              className={`w-4 h-4 ${loading ? "animate-spin text-primary" : ""}`}
+            />
           </button>
           <button
             onClick={handleOpenCreate}
@@ -351,7 +377,8 @@ export default function VouchersManagementPanel() {
                   {/* Giá trị giảm */}
                   <div className="mt-3">
                     <p className="text-lg font-bold text-foreground">
-                      Giảm {v.discountValue?.toLocaleString("vi-VN")}₫
+                      Giảm{" "}
+                      {Number(v.discountValue ?? 0).toLocaleString("vi-VN")}₫
                     </p>
                     {v.conditions && (
                       <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
@@ -384,7 +411,13 @@ export default function VouchersManagementPanel() {
                     }`}
                   >
                     <Power className="w-3.5 h-3.5" />
-                    <span>{isLoadingAction ? "Đang xử lý..." : isActive ? "Tắt mã" : "Bật mã"}</span>
+                    <span>
+                      {isLoadingAction
+                        ? "Đang xử lý..."
+                        : isActive
+                          ? "Tắt mã"
+                          : "Bật mã"}
+                    </span>
                   </button>
 
                   <button
@@ -412,7 +445,9 @@ export default function VouchersManagementPanel() {
             <div className="flex items-center justify-between pb-4 border-b border-border mb-4">
               <h4 className="font-bold text-base text-foreground flex items-center gap-2">
                 <TicketPercent className="w-4 h-4 text-primary" />
-                {modalMode === "create" ? "Tạo mã giảm giá mới" : "Chỉnh sửa mã giảm giá"}
+                {modalMode === "create"
+                  ? "Tạo mã giảm giá mới"
+                  : "Chỉnh sửa mã giảm giá"}
               </h4>
               <button
                 type="button"
@@ -434,7 +469,12 @@ export default function VouchersManagementPanel() {
                   required
                   placeholder="Ví dụ: SALE50K, BLACKFRIDAY"
                   value={formData.code}
-                  onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      code: e.target.value.toUpperCase(),
+                    })
+                  }
                   className="w-full rounded-xl border border-input bg-background px-3.5 py-2 text-xs font-mono font-bold text-foreground uppercase placeholder:normal-case placeholder:font-normal focus:ring-1 focus:ring-ring"
                 />
               </div>
@@ -450,7 +490,9 @@ export default function VouchersManagementPanel() {
                   step={1000}
                   placeholder="Ví dụ: 50000"
                   value={formData.discountValue}
-                  onChange={(e) => setFormData({ ...formData, discountValue: e.target.value })}
+                  onChange={(e) =>
+                    setFormData({ ...formData, discountValue: e.target.value })
+                  }
                   className="w-full rounded-xl border border-input bg-background px-3.5 py-2 text-xs text-foreground focus:ring-1 focus:ring-ring"
                 />
               </div>
@@ -463,7 +505,9 @@ export default function VouchersManagementPanel() {
                   type="text"
                   placeholder="Ví dụ: Áp dụng cho đơn từ 500.000đ"
                   value={formData.conditions}
-                  onChange={(e) => setFormData({ ...formData, conditions: e.target.value })}
+                  onChange={(e) =>
+                    setFormData({ ...formData, conditions: e.target.value })
+                  }
                   className="w-full rounded-xl border border-input bg-background px-3.5 py-2 text-xs text-foreground focus:ring-1 focus:ring-ring"
                 />
               </div>
@@ -477,7 +521,9 @@ export default function VouchersManagementPanel() {
                     type="datetime-local"
                     required
                     value={formData.validFrom}
-                    onChange={(e) => setFormData({ ...formData, validFrom: e.target.value })}
+                    onChange={(e) =>
+                      setFormData({ ...formData, validFrom: e.target.value })
+                    }
                     className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground focus:ring-1 focus:ring-ring"
                   />
                 </div>
@@ -490,7 +536,9 @@ export default function VouchersManagementPanel() {
                     type="datetime-local"
                     required
                     value={formData.validTo}
-                    onChange={(e) => setFormData({ ...formData, validTo: e.target.value })}
+                    onChange={(e) =>
+                      setFormData({ ...formData, validTo: e.target.value })
+                    }
                     className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground focus:ring-1 focus:ring-ring"
                   />
                 </div>
@@ -510,8 +558,12 @@ export default function VouchersManagementPanel() {
                   disabled={submitting}
                   className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 flex items-center gap-1.5 disabled:opacity-50"
                 >
-                  {submitting && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
-                  <span>{modalMode === "create" ? "Tạo mã" : "Lưu thay đổi"}</span>
+                  {submitting && (
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  )}
+                  <span>
+                    {modalMode === "create" ? "Tạo mã" : "Lưu thay đổi"}
+                  </span>
                 </button>
               </div>
             </form>
