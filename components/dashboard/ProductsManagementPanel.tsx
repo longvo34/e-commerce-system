@@ -98,15 +98,13 @@ export default function ProductsManagementPanel() {
 
   useEffect(() => {
     fetchProductsList();
-    // Load categories for dropdown
     getCategories()
       .then((cats) => {
         if (Array.isArray(cats) && cats.length > 0) setCategories(cats);
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [fetchProductsList]);
 
-  // Thông báo biến mất sau 3 giây
   useEffect(() => {
     if (successMessage || errorMessage) {
       const timer = setTimeout(() => {
@@ -151,10 +149,10 @@ export default function ProductsManagementPanel() {
       Array.isArray(product.categories) && product.categories.length > 0
         ? product.categories.map((c) => Number(c.id))
         : product.categoryId
-        ? [Number(product.categoryId)]
-        : categories.length > 0
-        ? [categories[0].id]
-        : [];
+          ? [Number(product.categoryId)]
+          : categories.length > 0
+            ? [categories[0].id]
+            : [];
 
     setSelectedCategoryIds(Array.from(new Set(existingCatIds)));
     setFormData({
@@ -484,16 +482,14 @@ export default function ProductsManagementPanel() {
                       {/* Trạng thái */}
                       <td className="px-5 py-3">
                         <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
-                            isOnSale
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${isOnSale
                               ? STATUS_THEME.SUCCESS.badgeClass
                               : STATUS_THEME.MUTED.badgeClass
-                          }`}
+                            }`}
                         >
                           <span
-                            className={`w-1.5 h-1.5 rounded-full ${
-                              isOnSale ? STATUS_THEME.SUCCESS.dotColor : STATUS_THEME.MUTED.dotColor
-                            }`}
+                            className={`w-1.5 h-1.5 rounded-full ${isOnSale ? STATUS_THEME.SUCCESS.dotColor : STATUS_THEME.MUTED.dotColor
+                              }`}
                           />
                           {isOnSale ? "Đang bán" : "Ngừng bán"}
                         </span>
@@ -524,11 +520,10 @@ export default function ProductsManagementPanel() {
                           <button
                             onClick={() => handleToggleStatus(p)}
                             title={isOnSale ? "Ngừng kinh doanh" : "Mở bán lại"}
-                            className={`p-1.5 rounded-lg border transition-colors ${
-                              isOnSale
+                            className={`p-1.5 rounded-lg border transition-colors ${isOnSale
                                 ? STATUS_THEME.WARNING.outlineBtnClass
                                 : STATUS_THEME.SUCCESS.outlineBtnClass
-                            }`}
+                              }`}
                           >
                             <Power className="w-3.5 h-3.5" />
                           </button>
@@ -643,19 +638,17 @@ export default function ProductsManagementPanel() {
                           type="button"
                           key={`cat-pill-${c.id ?? idx}-${idx}`}
                           onClick={() => toggleCategory(c.id)}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 ${
-                            isSelected
+                          className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 ${isSelected
                               ? "bg-primary text-primary-foreground border-primary shadow-xs"
                               : isInactive
-                              ? "bg-background/50 border-dashed border-border text-muted-foreground hover:bg-muted opacity-70"
-                              : "bg-background border-border text-foreground hover:bg-muted"
-                          }`}
+                                ? "bg-background/50 border-dashed border-border text-muted-foreground hover:bg-muted opacity-70"
+                                : "bg-background border-border text-foreground hover:bg-muted"
+                            }`}
                         >
                           <span>{c.categoryName}</span>
                           <span
-                            className={`text-[10px] font-normal ${
-                              isSelected ? "text-primary-foreground/80" : "text-muted-foreground"
-                            }`}
+                            className={`text-[10px] font-normal ${isSelected ? "text-primary-foreground/80" : "text-muted-foreground"
+                              }`}
                           >
                             #{c.id} {isInactive ? "(Ngừng dùng)" : ""}
                           </span>

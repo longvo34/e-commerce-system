@@ -31,9 +31,13 @@ export interface UpdateVoucherPayload {
 // GET /vouchers/check/{code}
 export interface VoucherCheckResponse {
   valid: boolean;
-  message?: string;
-  code?: string;
-  discountValue?: string;
-  conditions?: string;
-  validTo?: string;
+message?: string;
+code?: string;
+discountValue?: string;
+conditions?: string;
+validTo?: string;
+voucher?: VoucherItem;
+id?: number;
+validFrom?: string;
+status?: VoucherStatus;
 }

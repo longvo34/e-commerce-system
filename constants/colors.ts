@@ -1,9 +1,3 @@
-/**
- * Bảng màu trạng thái tập trung cho toàn bộ hệ thống Dashboard
- * Giữ nguyên 100% màu sắc hiện tại của giao diện.
- * Khi cần thay đổi bất kỳ màu nào (Hex, Badge, Nút bấm, Viền),
- * chỉ cần sửa tại file này, toàn bộ hệ thống sẽ tự động đồng bộ.
- */
 
 export const STATUS_THEME = {
   // 1. Thành công / Hoạt động / Đang bán / Nhập kho (Xanh lá Emerald)
