@@ -138,6 +138,10 @@ export default function Header({ cartItemCount = 0 }: HeaderProps) {
 
     // 2. Xóa localStorage
     localStorage.removeItem("accessToken");
+    sessionStorage.removeItem("checkoutContactEmail");
+    sessionStorage.removeItem("checkoutShippingAddress");
+    sessionStorage.removeItem("checkoutVoucherCode");
+    sessionStorage.removeItem("checkoutLastOrder");
     localStorage.removeItem("user");
     window.dispatchEvent(new Event(USER_AUTH_EVENT));
 

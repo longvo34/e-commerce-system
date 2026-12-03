@@ -3,7 +3,7 @@ export type VoucherStatus = "ACTIVE" | "INACTIVE";
 export interface VoucherItem {
   id: number;
   code: string;
-  discountValue: number;
+  discountValue: string;
   conditions?: string;
   validFrom: string;
   validTo: string;
@@ -31,14 +31,13 @@ export interface UpdateVoucherPayload {
 // GET /vouchers/check/{code}
 export interface VoucherCheckResponse {
   valid: boolean;
-  message: string;
-  voucher?: VoucherItem;
-  id?: number;
-  code?: string;
-  discountValue?: number;
-  conditions?: string;
-  validFrom?: string;
-  validTo?: string;
-  status?: VoucherStatus;
-  [key: string]: unknown;
+message?: string;
+code?: string;
+discountValue?: string;
+conditions?: string;
+validTo?: string;
+voucher?: VoucherItem;
+id?: number;
+validFrom?: string;
+status?: VoucherStatus;
 }

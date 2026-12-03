@@ -88,7 +88,7 @@ interface SavedVoucherInfo {
 
 function extractVoucherInfo(
   inputCode: string,
-  res: VoucherCheckResponse
+  res: VoucherCheckResponse,
 ): SavedVoucherInfo {
   const nested = res.voucher;
   const rawDiscount: unknown = nested?.discountValue ?? res.discountValue;
@@ -96,8 +96,8 @@ function extractVoucherInfo(
     typeof rawDiscount === "number"
       ? rawDiscount
       : typeof rawDiscount === "string" && rawDiscount.trim() !== ""
-      ? Number(rawDiscount)
-      : undefined;
+        ? Number(rawDiscount)
+        : undefined;
 
   return {
     code: (nested?.code ?? res.code ?? inputCode).toUpperCase(),
@@ -145,7 +145,7 @@ export default function PromotionsPage() {
   const savedVouchersRaw = useSyncExternalStore(
     subscribePromoStorage,
     getSavedVouchersSnapshot,
-    () => "[]"
+    () => "[]",
   );
   const savedVouchers = useMemo<SavedVoucherInfo[]>(() => {
     try {
@@ -160,7 +160,7 @@ export default function PromotionsPage() {
   const selectedCheckoutCode = useSyncExternalStore(
     subscribePromoStorage,
     getCheckoutVoucherSnapshot,
-    () => null
+    () => null,
   );
   const [recheckingCode, setRecheckingCode] = useState<string | null>(null);
 
@@ -176,7 +176,7 @@ export default function PromotionsPage() {
   const isAdmin = useSyncExternalStore(
     subscribePromoStorage,
     getIsAdminSnapshot,
-    () => false
+    () => false,
   );
   const [adminVouchers, setAdminVouchers] = useState<VoucherItem[]>([]);
   const [loadingAdminVouchers, setLoadingAdminVouchers] = useState(false);
@@ -257,7 +257,7 @@ export default function PromotionsPage() {
 
   const upsertSavedVoucher = (info: SavedVoucherInfo) => {
     const filtered = savedVouchers.filter(
-      (item) => item.code.toUpperCase() !== info.code.toUpperCase()
+      (item) => item.code.toUpperCase() !== info.code.toUpperCase(),
     );
     persistSavedVouchers([info, ...filtered]);
   };
@@ -291,7 +291,7 @@ export default function PromotionsPage() {
       setCheckError(
         err instanceof Error
           ? err.message
-          : "Không thể kiểm tra mã giảm giá lúc này."
+          : "Không thể kiểm tra mã giảm giá lúc này.",
       );
     } finally {
       setChecking(false);
@@ -313,7 +313,7 @@ export default function PromotionsPage() {
         });
       } else {
         const next = savedVouchers.filter(
-          (item) => item.code.toUpperCase() !== code.toUpperCase()
+          (item) => item.code.toUpperCase() !== code.toUpperCase(),
         );
         persistSavedVouchers(next);
         setCheckResult({
@@ -325,7 +325,9 @@ export default function PromotionsPage() {
       }
     } catch (err: unknown) {
       setCheckError(
-        err instanceof Error ? err.message : `Không thể kiểm tra lại mã ${code}.`
+        err instanceof Error
+          ? err.message
+          : `Không thể kiểm tra lại mã ${code}.`,
       );
     } finally {
       setRecheckingCode(null);
@@ -334,7 +336,7 @@ export default function PromotionsPage() {
 
   const handleRemoveSaved = (code: string) => {
     const next = savedVouchers.filter(
-      (item) => item.code.toUpperCase() !== code.toUpperCase()
+      (item) => item.code.toUpperCase() !== code.toUpperCase(),
     );
     persistSavedVouchers(next);
     if (selectedCheckoutCode === code) {
@@ -373,7 +375,9 @@ export default function PromotionsPage() {
             Trang chủ
           </Link>
           <span>/</span>
-          <span className="font-medium text-foreground">Ưu đãi & Mã giảm giá</span>
+          <span className="font-medium text-foreground">
+            Ưu đãi & Mã giảm giá
+          </span>
         </nav>
 
         {/* 1. HERO SECTION */}
@@ -390,8 +394,8 @@ export default function PromotionsPage() {
               </h1>
 
               <p className="text-sm sm:text-base text-muted-foreground max-w-2xl leading-relaxed">
-                Nhập mã khuyến mãi bạn nhận được từ cửa hàng để kiểm tra điều kiện
-                áp dụng, thời hạn sử dụng và lưu sẵn cho bước thanh toán.
+                Nhập mã khuyến mãi bạn nhận được từ cửa hàng để kiểm tra điều
+                kiện áp dụng, thời hạn sử dụng và lưu sẵn cho bước thanh toán.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -437,10 +441,10 @@ export default function PromotionsPage() {
                     {loadingShipping
                       ? "Đang tải..."
                       : shippingFee === null
-                      ? "Chưa xác định"
-                      : shippingFee === 0
-                      ? "Miễn phí (0 ₫)"
-                      : formatPrice(shippingFee)}
+                        ? "Chưa xác định"
+                        : shippingFee === 0
+                          ? "Miễn phí (0 ₫)"
+                          : formatPrice(shippingFee)}
                   </span>
                 </div>
 
@@ -462,7 +466,8 @@ export default function PromotionsPage() {
                 <span>Kiểm tra mã giảm giá</span>
               </h2>
               <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-                Xác thực tình trạng hoạt động và điều kiện áp dụng trực tiếp từ hệ thống.
+                Xác thực tình trạng hoạt động và điều kiện áp dụng trực tiếp từ
+                hệ thống.
               </p>
             </div>
           </div>
@@ -525,7 +530,8 @@ export default function PromotionsPage() {
                   <p className="text-sm font-bold">{checkResult.message}</p>
                   {checkResult.valid && checkResult.voucher && (
                     <p className="text-xs opacity-90">
-                      Mã đã được tự động lưu vào mục &ldquo;Mã ưu đãi đã lưu&rdquo; bên dưới.
+                      Mã đã được tự động lưu vào mục &ldquo;Mã ưu đãi đã
+                      lưu&rdquo; bên dưới.
                     </p>
                   )}
                 </div>
@@ -611,7 +617,8 @@ export default function PromotionsPage() {
                 <span>Mã ưu đãi bạn đã lưu</span>
               </h2>
               <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-                Các mã giảm giá hợp lệ bạn đã tra cứu sẽ được giữ lại tại đây để tiện sao chép khi đặt hàng.
+                Các mã giảm giá hợp lệ bạn đã tra cứu sẽ được giữ lại tại đây để
+                tiện sao chép khi đặt hàng.
               </p>
             </div>
           </div>
@@ -623,7 +630,8 @@ export default function PromotionsPage() {
                 Bạn chưa lưu mã giảm giá nào
               </p>
               <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">
-                Hãy nhập mã khuyến mãi vào ô kiểm tra phía trên để xác thực và lưu vào danh sách của bạn.
+                Hãy nhập mã khuyến mãi vào ô kiểm tra phía trên để xác thực và
+                lưu vào danh sách của bạn.
               </p>
             </div>
           ) : (
@@ -743,7 +751,8 @@ export default function PromotionsPage() {
                   [Xem trước Admin] Chương trình đang kích hoạt (ACTIVE)
                 </h2>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Khối này chỉ hiển thị với tài khoản ADMIN vì API liệt kê danh sách voucher hiện giới hạn quyền ADMIN.
+                  Khối này chỉ hiển thị với tài khoản ADMIN vì API liệt kê danh
+                  sách voucher hiện giới hạn quyền ADMIN.
                 </p>
               </div>
               <Link
@@ -792,7 +801,7 @@ export default function PromotionsPage() {
                       </button>
                     </div>
                     <p className="font-bold text-base">
-                      Giảm {formatPrice(v.discountValue)}
+                      Giảm {formatPrice(Number(v.discountValue))}
                     </p>
                     {v.conditions && (
                       <p className="text-xs text-muted-foreground">
