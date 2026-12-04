@@ -10,6 +10,7 @@ import StaffManagementPanel from "./StaffManagementPanel";
 import OrdersProcessingPanel from "./OrdersProcessingPanel";
 import VouchersManagementPanel from "./VouchersManagementPanel";
 import ShippingConfigPanel from "./ShippingConfigPanel";
+import ReviewsModerationPanel from "./ReviewsModerationPanel";
 import { STATUS_THEME } from "@/constants";
 import {
   LayoutDashboard,
@@ -24,10 +25,6 @@ import {
   LogOut,
   Menu,
   X,
-  Plus,
-  Shield,
-  Lock,
-  Unlock,
 } from "lucide-react";
 
 export type RoleType = "admin" | "product_staff" | "inventory_staff";
@@ -309,97 +306,6 @@ export default function DashboardShell({
           {activeTab === "reviews" && <ReviewsModerationPanel />}
         </main>
       </div>
-    </div>
-  );
-}
-
-
-
-
-
-
-
-
-// =========================================================================
-// 9. KIỂM DUYỆT ĐÁNH GIÁ (Admin only)
-// =========================================================================
-function ReviewsModerationPanel() {
-  const [reviews, setReviews] = useState<
-    Array<{
-      id: number;
-      product: string;
-      customer: string;
-      rating: number;
-      comment: string;
-      status: string;
-    }>
-  >([]);
-
-  const toggleReviewStatus = (id: number) => {
-    setReviews((prev) =>
-      prev.map((r) =>
-        r.id === id
-          ? { ...r, status: r.status === "Hiển thị" ? "Đã ẩn (Vi phạm)" : "Hiển thị" }
-          : r
-      )
-    );
-  };
-
-  return (
-    <div className="space-y-6">
-      <div>
-        <h3 className="font-bold text-base text-foreground">
-          Quản lý & Kiểm duyệt đánh giá (Admin)
-        </h3>
-        <p className="text-xs text-muted-foreground mt-0.5">
-          Quy định: Admin có quyền ẩn hoặc khôi phục các đánh giá vi phạm chính sách. Đánh giá bị ẩn không tính vào điểm sao trung bình.
-        </p>
-      </div>
-
-      {reviews.length === 0 ? (
-        <div className="py-16 text-center rounded-2xl border border-dashed border-border bg-card/50">
-          <MessageSquareWarning className="w-8 h-8 text-muted-foreground mx-auto mb-2 opacity-50" />
-          <p className="text-sm font-medium text-muted-foreground">
-            Không có đánh giá nào cần kiểm duyệt.
-          </p>
-          <p className="text-xs text-muted-foreground mt-1">
-            Các đánh giá từ người dùng sẽ hiển thị tại đây khi hệ thống nhận được dữ liệu.
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {reviews.map((r) => (
-            <div
-              key={r.id}
-              className="rounded-2xl border border-border bg-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-            >
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-foreground text-sm">{r.product}</span>
-                  <span className={`text-xs font-semibold ${STATUS_THEME.WARNING.textColor}`}>★ {r.rating}/5</span>
-                  <span
-                    className={`text-[11px] px-2 py-0.5 rounded-full font-medium border ${r.status === "Hiển thị"
-                      ? STATUS_THEME.SUCCESS.badgeClass
-                      : STATUS_THEME.DANGER.badgeClass
-                      }`}
-                  >
-                    {r.status}
-                  </span>
-                </div>
-                <p className="text-xs text-muted-foreground mt-1">Người gửi: {r.customer}</p>
-                <p className="text-sm text-foreground mt-2 italic">&ldquo;{r.comment}&rdquo;</p>
-              </div>
-
-              <button
-                onClick={() => toggleReviewStatus(r.id)}
-                className="px-4 py-2 rounded-xl border border-border text-xs font-semibold hover:bg-muted flex-shrink-0"
-              >
-                {r.status === "Hiển thị" ? "Ẩn đánh giá này" : "Khôi phục hiển thị"}
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   );
 }

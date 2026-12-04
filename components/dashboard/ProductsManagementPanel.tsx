@@ -30,6 +30,22 @@ import { getCategories } from "@/services/categories";
 import { Product, Category, CreateProductPayload, UpdateProductPayload } from "@/types";
 import { STATUS_THEME } from "@/constants";
 
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/+$/, "");
+
+function resolveProductImageUrl(imageUrl?: string | null): string | null {
+  if (!imageUrl) return null;
+  if (
+    imageUrl.startsWith("http://") ||
+    imageUrl.startsWith("https://") ||
+    imageUrl.startsWith("data:") ||
+    imageUrl.startsWith("blob:")
+  ) {
+    return imageUrl;
+  }
+  const normalizedPath = imageUrl.startsWith("/") ? imageUrl : `/${imageUrl}`;
+  return API_BASE_URL ? `${API_BASE_URL}${normalizedPath}` : normalizedPath;
+}
+
 export default function ProductsManagementPanel() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -288,6 +304,9 @@ export default function ProductsManagementPanel() {
 
     try {
       await deleteProductImage(product.id);
+      setImageModalProduct((prev) =>
+        prev && prev.id === product.id ? { ...prev, imageUrl: undefined } : prev
+      );
       setSuccessMessage("Đã xóa ảnh sản phẩm!");
       fetchProductsList();
     } catch (err: unknown) {
@@ -409,15 +428,17 @@ export default function ProductsManagementPanel() {
               <tbody className="divide-y divide-border">
                 {products.map((p) => {
                   const isOnSale = p.status === "ON_SALE" || p.status === "Đang kinh doanh";
+                  const imageSrc = resolveProductImageUrl(p.imageUrl);
                   return (
                     <tr key={p.id} className="hover:bg-muted/40 transition-colors">
                       {/* Cột Ảnh */}
                       <td className="px-5 py-3">
                         <div className="w-10 h-10 rounded-lg bg-muted border border-border overflow-hidden flex items-center justify-center relative group">
-                          {p.imageUrl ? (
+                          {imageSrc ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
-                              src={p.imageUrl.startsWith("http") ? p.imageUrl : `http://localhost:3000${p.imageUrl}`}
+                              key={imageSrc}
+                              src={imageSrc}
                               alt={p.productName}
                               className="w-full h-full object-cover"
                               onError={(e) => {
@@ -717,20 +738,20 @@ export default function ProductsManagementPanel() {
             <div className="text-xs space-y-2">
               <p className="font-semibold text-muted-foreground">Ảnh hiện tại:</p>
               <div className="w-full h-40 rounded-xl border border-border bg-muted/40 overflow-hidden flex items-center justify-center">
-                {imageModalProduct.imageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={
-                      imageModalProduct.imageUrl.startsWith("http")
-                        ? imageModalProduct.imageUrl
-                        : `http://localhost:3000${imageModalProduct.imageUrl}`
-                    }
-                    alt="Preview"
-                    className="w-full h-full object-contain"
-                  />
-                ) : (
-                  <span className="text-muted-foreground">Chưa có ảnh</span>
-                )}
+                {(() => {
+                  const modalImageSrc = resolveProductImageUrl(imageModalProduct.imageUrl);
+                  return modalImageSrc ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      key={modalImageSrc}
+                      src={modalImageSrc}
+                      alt="Preview"
+                      className="w-full h-full object-contain"
+                    />
+                  ) : (
+                    <span className="text-muted-foreground">Chưa có ảnh</span>
+                  );
+                })()}
               </div>
 
               {imageModalProduct.imageUrl && (
