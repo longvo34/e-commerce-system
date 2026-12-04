@@ -10,7 +10,7 @@ export interface Product {
   skuCode: string;
   price: number;
   status: ProductStatus;
-  imageUrl?: string;
+  imageUrl?: string | null;
   categoryId?: number;
   category?: Category;
   categories?: Category[];
@@ -45,7 +45,7 @@ export interface CreateProductPayload {
   categoryIds: number[];
   categoryId?: number;
   description?: string;
-  imageUrl?: string;
+  imageUrl?: string | null;
 }
 
 export type UpdateProductPayload = Partial<CreateProductPayload>;

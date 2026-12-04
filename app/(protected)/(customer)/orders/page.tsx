@@ -2,6 +2,8 @@
 
 import { useMemo, useState, useEffect } from "react";
 import { Package, Search, ChevronDown, ChevronUp } from "lucide-react";
+import Link from "next/link";
+import ProductImage from "@/components/products/ProductImage";
 import { cancelMyOrder, getMyOrders } from "@/services/orders";
 import type {
   CustomerOrder,
@@ -17,6 +19,8 @@ type OrderStatus =
 
 type OrderItem = {
   id: number;
+  productId: number;
+  imageUrl?: string | null;
   name: string;
   quantity: number;
   unitPrice: number;
@@ -85,6 +89,8 @@ function mapCustomerOrder(order: CustomerOrder): Order {
     items: [
       {
         id: order.orderDetail.id,
+        productId: order.orderDetail.productId,
+        imageUrl: order.orderDetail.product.imageUrl,
         name: order.orderDetail.product.productName,
         quantity: order.orderDetail.quantity,
         unitPrice: Number(order.orderDetail.unitPrice),
@@ -271,9 +277,7 @@ export default function OrderHistoryPage() {
                   <div className="space-y-4 p-5">
                     {order.items.map((item) => (
                       <div key={item.id} className="flex items-center gap-4">
-                        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-secondary">
-                          <Package className="text-secondary-foreground" />
-                        </div>
+                        <ProductImage imageUrl={item.imageUrl} alt={item.name} className="h-16 w-16 shrink-0 rounded-lg" />
 
                         <div className="min-w-0 flex-1">
                           <p className="font-medium">{item.name}</p>
@@ -285,6 +289,7 @@ export default function OrderHistoryPage() {
                         <p className="text-sm font-semibold">
                           {currency(item.unitPrice * item.quantity)}
                         </p>
+                        {order.status === "Delivered" && <Link href={`/products/${item.productId}#reviews`} className="text-xs font-medium underline">Đánh giá sản phẩm</Link>}
                       </div>
                     ))}
                   </div>

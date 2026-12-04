@@ -64,3 +64,14 @@ export function hideReview(id: number | string): Promise<ReviewItem> {
 export function restoreReview(id: number | string): Promise<ReviewItem> {
   return api.patch<ReviewItem>(`/reviews/${id}/restore`);
 }
+
+
+/** [Customer] POST /reviews — backend validates DELIVERED purchase and one review per product. */
+export function createReview(payload: { productId: number; rating: number; comment?: string }): Promise<ReviewItem> {
+  return api.post<ReviewItem>("/reviews", payload);
+}
+
+/** [Customer] PATCH /reviews/{id} — edit own review. */
+export function updateReview(id: number, payload: { rating?: number; comment?: string }): Promise<ReviewItem> {
+  return api.patch<ReviewItem>(`/reviews/${id}`, payload);
+}

@@ -7,6 +7,7 @@ import { getProducts } from "@/services/products";
 import { getCategories } from "@/services/categories";
 
 import type { Product, Category, ProductListResponse } from "@/types";
+import ProductImage from "@/components/products/ProductImage";
 
 const LIMIT = 10;
 
@@ -102,11 +103,11 @@ export default function ProductsPage() {
 
   const totalPages = Math.ceil(total / LIMIT);
 
-  const formatPrice = (price: number) =>
+  const formatPrice = (price: number | string) =>
     new Intl.NumberFormat("vi-VN", {
       style: "currency",
       currency: "VND",
-    }).format(price);
+    }).format(Number(price));
 
   return (
     <main className="w-full bg-background py-8 text-foreground sm:py-12">
@@ -200,11 +201,7 @@ export default function ProductsPage() {
                   className="flex flex-col rounded-2xl border border-border bg-card p-3"
                 >
                   <Link href={`/products/${product.id}`}>
-                    <div className="mb-3 flex aspect-square items-center justify-center rounded-xl bg-muted text-sm text-muted-foreground">
-                      {product.imageUrl
-                        ? "Xem ảnh sản phẩm ở trang chi tiết"
-                        : "Chưa có ảnh"}
-                    </div>
+                    <ProductImage imageUrl={product.imageUrl} alt={product.productName} className="mb-3 aspect-square w-full rounded-xl" />
                   </Link>
 
                   <h2 className="mb-2 font-semibold">{product.productName}</h2>

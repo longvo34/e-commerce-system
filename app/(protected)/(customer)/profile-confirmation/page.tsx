@@ -5,12 +5,28 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { getMyProfile, parseUserProfile } from "@/services/auth/profile.service";
+import { getCart } from "@/services/cart";
+import { getShippingFee } from "@/services/settings";
+import type { CartResponse } from "@/types/cart";
+import CheckoutItems from "@/components/cart/CheckoutItems";
 
 export default function ProfileConfirmationPage() {
   const router = useRouter();
   const [contactEmail, setContactEmail] = useState("");
   const [contactError, setContactError] = useState("");
   const [profileLoading, setProfileLoading] = useState(true);
+  const [cart, setCart] = useState<CartResponse | null>(null);
+  const [shippingFee, setShippingFee] = useState<number | null>(null);
+  const [cartError, setCartError] = useState("");
+  useEffect(() => {
+    let active = true;
+    void Promise.all([getCart(), getShippingFee()]).then(([c, fee]) => {
+      if (!active) return;
+      setCart(c);
+      setShippingFee(fee.shippingFee);
+    }).catch(err => { if (active) setCartError(err instanceof Error ? err.message : "Không thể tải giỏ hàng."); });
+    return () => { active = false; };
+  }, []);
 
   const [streetAddress, setStreetAddress] = useState("");
   const [city, setCity] = useState("");
@@ -287,24 +303,18 @@ export default function ProfileConfirmationPage() {
 
           <div className="lg:col-span-5">
             <div className="rounded-2xl border border-border bg-card p-6 sm:p-7 space-y-6">
-              <div className="flex items-center gap-4">
-                <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-muted border border-border/40 flex-shrink-0">
-                  <span className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-foreground text-background text-xs font-bold flex items-center justify-center shadow-xs">
-                    1
-                  </span>
-                </div>
-                <div className="flex-1"></div>
-              </div>
+              {cartError && <p role="alert" className="text-sm text-destructive">{cartError}</p>}
+              <CheckoutItems items={cart?.items ?? []} />
 
               <div className="space-y-3 pt-4 border-t border-border text-sm">
                 <div className="flex items-center justify-between">
                   <span className="text-foreground">Tạm tính</span>
-                  <span className="font-medium text-foreground"></span>
+                  <span className="font-medium text-foreground">{cart ? `${cart.subtotal.toLocaleString("vi-VN")} ₫` : "Đang tải..."}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-foreground">Giao hàng</span>
                   <span className="text-xs text-muted-foreground">
-                    Tính ở bước tiếp theo
+                    {shippingFee === null ? "Tính ở bước tiếp theo" : `${shippingFee.toLocaleString("vi-VN")} ₫`}
                   </span>
                 </div>
               </div>
@@ -313,7 +323,7 @@ export default function ProfileConfirmationPage() {
                 <span className="text-base font-bold text-foreground">
                   Tổng cộng
                 </span>
-                <span className="text-base font-bold text-foreground"></span>
+                <span className="text-base font-bold text-foreground">{cart && shippingFee !== null ? `${(cart.subtotal + shippingFee).toLocaleString("vi-VN")} ₫` : "Chưa xác định"}</span>
               </div>
             </div>
           </div>

@@ -16,6 +16,7 @@ export interface ReviewItem {
   id: number;
   productId: number;
   customerId?: number;
+  userId?: number;
   rating: number;
   comment?: string;
   content?: string;

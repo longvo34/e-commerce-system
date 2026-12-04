@@ -3,7 +3,8 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { CheckCircle2, Package } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
+import ProductImage from "@/components/products/ProductImage";
 import { getMyOrderById } from "@/services/orders";
 import type { CustomerOrder, OrderCheckoutSummary } from "@/types/order";
 
@@ -80,7 +81,7 @@ function Content() {
             <h2 className="text-lg font-bold">Tóm tắt đơn hàng</h2>
             {orders.map(o => (
               <div className="flex items-start gap-3 border-b border-border pb-3 text-sm" key={o.id}>
-                <Package className="shrink-0" size={22} />
+                <ProductImage imageUrl={o.orderDetail.product.imageUrl} alt={o.orderDetail.product.productName} className="h-16 w-16 shrink-0 rounded-lg" />
                 <div className="flex-1"><p>{o.orderDetail.product.productName}</p><p className="text-muted-foreground">Số lượng: {o.orderDetail.quantity}</p></div>
                 <span>{money(Number(o.orderDetail.unitPrice) * o.orderDetail.quantity)}</span>
               </div>

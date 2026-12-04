@@ -19,7 +19,7 @@ export interface CartItem {
     productName: string;
     skuCode: string;
     price: string;
-    imageUrl: string;
+    imageUrl: string | null;
     status: string;
   };
 }
