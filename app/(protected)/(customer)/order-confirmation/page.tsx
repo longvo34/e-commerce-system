@@ -1,132 +1,104 @@
 "use client";
 
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, ChevronRight } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { CheckCircle2 } from "lucide-react";
+import ProductImage from "@/components/products/ProductImage";
+import { getMyOrderById } from "@/services/orders";
+import type { CustomerOrder, OrderCheckoutSummary } from "@/types/order";
 
-export default function OrderConfirmationPage() {
-  const steps = [
-    { number: 1, label: "Thông tin" },
-    { number: 2, label: "Giao hàng" },
-    { number: 3, label: "Thanh toán", active: true },
-  ];
+const money = (n: number | string) => Number(n).toLocaleString("vi-VN") + " ₫";
 
-  const handlePrint = () => {
-    if (typeof window !== "undefined") {
-      window.print();
+type LastOrder = { ids: number[]; summary: OrderCheckoutSummary };
+
+function Content() {
+  const params = useSearchParams();
+  const ids = params.get("ids") || "";
+  const [orders, setOrders] = useState<CustomerOrder[]>([]);
+  const [summary, setSummary] = useState<OrderCheckoutSummary | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      const orderIds = ids.split(",").map(Number).filter(id => Number.isSafeInteger(id) && id > 0);
+      if (!orderIds.length) { setError("Chưa có mã đơn hàng. Hãy mở Đơn hàng của tôi."); setLoading(false); return; }
+      try {
+        const data = await Promise.all(orderIds.map(id => getMyOrderById(id)));
+        if (!active) return;
+        setOrders(data);
+        try {
+          const raw = sessionStorage.getItem("checkoutLastOrder");
+          if (raw) {
+            const cached = JSON.parse(raw) as LastOrder;
+            if (JSON.stringify(cached.ids) === JSON.stringify(orderIds)) setSummary(cached.summary);
+          }
+        } catch { /* Browser cache is optional */ }
+      } catch (err) {
+        if (active) setError(err instanceof Error ? err.message : "Không tải được chi tiết đơn hàng.");
+      } finally { if (active) setLoading(false); }
     }
-  };
+    void load();
+    return () => { active = false; };
+  }, [ids]);
+
+  const allPaid = orders.length > 0 && orders.every(o => o.paymentStatus === "PAID");
+  const fallbackSubtotal = orders.reduce((s, o) => s + Number(o.orderDetail.unitPrice) * o.orderDetail.quantity, 0);
+  const subtotal = summary?.subtotal ?? fallbackSubtotal;
+  const shipping = summary?.totalShippingFee ?? orders.reduce((s, o) => s + Number(o.shippingFee), 0);
+  const discount = summary?.discountAmount ?? orders.reduce((s, o) => s + Number(o.discountAmount), 0);
+  const total = summary?.totalAmount ?? orders.reduce((s, o) => s + Number(o.totalAmount), 0);
 
   return (
-    <div className="w-full bg-background text-foreground py-10 sm:py-14">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
-          {/* LEFT COLUMN: Order Success Card */}
-          <div className="lg:col-span-7 space-y-6">
-            {/* 1. Breadcrumb Stepper */}
-            <nav
-              aria-label="Tiến trình đặt hàng"
-              className="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm font-medium mb-2"
-            >
-              {steps.map((step, idx) => (
-                <div key={step.number} className="flex items-center gap-2">
-                  <div
-                    className={`flex items-center gap-1.5 ${
-                      step.active
-                        ? "text-foreground font-semibold"
-                        : "text-muted-foreground"
-                    }`}
-                  >
-                    <span
-                      className={`w-5 h-5 rounded-full text-xs flex items-center justify-center font-bold ${
-                        step.active
-                          ? "bg-foreground text-background"
-                          : "bg-muted text-muted-foreground"
-                      }`}
-                    >
-                      {step.number}
-                    </span>
-                    <span>{step.label}</span>
-                  </div>
-
-                  {idx < steps.length - 1 && (
-                    <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/60 ml-1" />
-                  )}
-                </div>
-              ))}
-            </nav>
-
-            {/* 2. Success Card */}
-            <div className="rounded-3xl border border-border bg-card p-10 sm:p-14 flex flex-col items-center justify-center text-center space-y-8">
-              {/* Check Circle Icon */}
-              <div className="w-24 h-24 rounded-full border-4 border-muted-foreground/40 flex items-center justify-center">
-                <Check className="w-12 h-12 text-muted-foreground stroke-[3]" />
-              </div>
-
-              {/* Success Title */}
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight">
-                Thanh toán thành công
-              </h1>
-
-              {/* Action Buttons */}
-              <div className="flex flex-col items-center gap-4 pt-2">
-                <Link
-                  href="/products"
-                  className="rounded-full bg-primary text-primary-foreground hover:bg-primary/90 px-8 py-3 text-sm font-semibold transition-colors shadow-xs"
-                >
-                  Tiếp tục mua sắm
-                </Link>
-
-                <button
-                  type="button"
-                  onClick={handlePrint}
-                  className="text-xs sm:text-sm text-foreground underline underline-offset-4 hover:opacity-70 transition-opacity"
-                >
-                  In biên nhận
-                </button>
+    <main className="mx-auto max-w-6xl px-4 py-12 text-foreground">
+      {loading && <p role="status">Đang tải thông tin đơn hàng...</p>}
+      {error && <p role="alert" className="rounded-xl border border-destructive/30 p-5 text-destructive">{error}</p>}
+      {!loading && orders.length > 0 && (
+        <div className="grid gap-8 lg:grid-cols-12">
+          <section className="space-y-5 lg:col-span-7">
+            <div className="rounded-2xl border border-border bg-card p-8 text-center">
+              <CheckCircle2 size={64} className="mx-auto mb-4 text-foreground" />
+              <h1 className="text-2xl font-bold">{allPaid ? "Thanh toán mô phỏng thành công" : "Đặt hàng thành công"}</h1>
+              <p className="mt-2 text-sm text-muted-foreground">{allPaid ? "Backend đã xác nhận PAID (môi trường thử nghiệm)." : "Đơn hàng đã được tạo. Chưa xác nhận thanh toán."}</p>
+              <p className="mt-3 text-sm">Mã đơn: {orders.map(o => `#${o.id}`).join(", ")}</p>
+              <div className="mt-6 flex flex-wrap justify-center gap-4">
+                <Link href="/orders" className="rounded-xl bg-primary px-5 py-3 text-sm font-medium text-primary-foreground">Đơn hàng của tôi</Link>
+                <Link href="/products" className="rounded-xl border border-border px-5 py-3 text-sm">Tiếp tục mua sắm</Link>
+                <button onClick={() => window.print()} className="text-sm underline">In biên nhận</button>
               </div>
             </div>
-          </div>
-
-          {/* RIGHT COLUMN: Order Summary Card */}
-          <div className="lg:col-span-5">
-            <div className="rounded-2xl border border-border bg-card p-6 sm:p-7 space-y-6">
-              <h2 className="text-base sm:text-lg font-bold text-foreground">
-                Tóm tắt đơn hàng
-              </h2>
-
-              {/* Product Preview Row */}
-              <div className="flex items-center gap-4">
-                <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-muted border border-border/40 flex-shrink-0">
-                  <span className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-foreground text-background text-xs font-bold flex items-center justify-center shadow-xs">
-                    1
-                  </span>
-                </div>
-                <div className="flex-1" />
+            {orders.map(o => (
+              <div key={o.id} className="rounded-2xl border border-border bg-card p-5 text-sm">
+                <h2 className="font-semibold">Đơn #{o.id}</h2>
+                <p className="mt-2">Trạng thái: {o.status} · Thanh toán: {o.paymentStatus}</p>
+                <p className="mt-1">Phương thức: {o.paymentMethod}</p>
+                <p className="mt-1">Giao đến: {o.shippingAddress}</p>
               </div>
-
-              {/* Price Breakdown */}
-              <div className="space-y-3 pt-4 border-t border-border text-sm">
-                <div className="flex items-center justify-between">
-                  <span className="text-foreground">Tạm tính</span>
-                  <span className="font-medium text-foreground"></span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-foreground">Giao hàng</span>
-                  <span className="font-medium text-foreground"></span>
-                </div>
+            ))}
+          </section>
+          <aside className="space-y-4 rounded-2xl border border-border bg-card p-6 lg:col-span-5">
+            <h2 className="text-lg font-bold">Tóm tắt đơn hàng</h2>
+            {orders.map(o => (
+              <div className="flex items-start gap-3 border-b border-border pb-3 text-sm" key={o.id}>
+                <ProductImage imageUrl={o.orderDetail.product.imageUrl} alt={o.orderDetail.product.productName} className="h-16 w-16 shrink-0 rounded-lg" />
+                <div className="flex-1"><p>{o.orderDetail.product.productName}</p><p className="text-muted-foreground">Số lượng: {o.orderDetail.quantity}</p></div>
+                <span>{money(Number(o.orderDetail.unitPrice) * o.orderDetail.quantity)}</span>
               </div>
-
-              {/* Paid Row */}
-              <div className="pt-4 border-t border-border flex items-center justify-between">
-                <span className="text-base font-bold text-foreground">
-                  Đã thanh toán
-                </span>
-                <span className="text-base font-bold text-foreground"></span>
-              </div>
-            </div>
-          </div>
+            ))}
+            <div className="flex justify-between text-sm"><span>Tạm tính</span><span>{money(subtotal)}</span></div>
+            <div className="flex justify-between text-sm"><span>Giao hàng</span><span>{money(shipping)}</span></div>
+            <div className="flex justify-between text-sm"><span>Giảm giá</span><span>-{money(discount)}</span></div>
+            <div className="flex justify-between border-t border-border pt-4 font-bold"><span>Tổng đơn hàng</span><span>{money(total)}</span></div>
+            <p className="text-xs text-muted-foreground">{allPaid ? "Đã thanh toán theo callback mô phỏng." : "Không hiển thị là đã thanh toán khi đơn đang UNPAID."}</p>
+          </aside>
         </div>
-      </div>
-    </div>
+      )}
+      {!loading && !orders.length && <Link className="mt-4 inline-block underline" href="/orders">Xem Đơn hàng của tôi</Link>}
+    </main>
   );
+}
+
+export default function OrderConfirmationPage() {
+  return <Suspense fallback={<main className="p-10">Đang tải đơn hàng...</main>}><Content /></Suspense>;
 }

@@ -57,7 +57,7 @@ export interface Order {
 export interface CustomerOrderProduct {
   id: number;
   productName: string;
-  imageUrl: string;
+  imageUrl: string | null;
 
   // Các trường bổ sung từ GET /orders/my/{id}
   skuCode?: string;

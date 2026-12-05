@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { getCart } from "@/services/cart";
-import { placeOrder } from "@/services/orders";
+import { getMyOrderById, placeOrder, simulatePaymentCallback } from "@/services/orders";
+import { getMyProfile, parseUserProfile } from "@/services/auth/profile.service";
 import type { CartResponse } from "@/types/cart";
+import CheckoutItems from "@/components/cart/CheckoutItems";
 import { getShippingFee } from "@/services/settings";
-import type { PlaceOrderResponse } from "@/types/order";
+import type { PaymentMethod, PlaceOrderResponse } from "@/types/order";
 import { checkVoucher } from "@/services/vouchers";
 
 function subscribeToCheckoutAddress() {
@@ -28,13 +31,19 @@ function getServerCheckoutAddress(): null {
 }
 
 export default function PaymentPage() {
+  const router = useRouter();
+  const requestInFlight = useRef(false);
   const [billingAddressType, setBillingAddressType] = useState<
     "same" | "different"
   >("same");
-  const [discountCode, setDiscountCode] = useState("");
   const [checkingVoucher, setCheckingVoucher] = useState(false);
   const [voucherMessage, setVoucherMessage] = useState("");
-  const [voucherValid, setVoucherValid] = useState(false);
+
+  const [appliedVoucherCode, setAppliedVoucherCode] = useState<string | null>(
+    null,
+  );
+  const [voucherDiscountValue, setVoucherDiscountValue] = useState<number | null>(null);
+
   const [paymentMethod, setPaymentMethod] = useState<
     "COD" | "BANK_TRANSFER" | "E_WALLET"
   >("COD");
@@ -47,6 +56,8 @@ export default function PaymentPage() {
   const [shippingFee, setShippingFee] = useState<number | null>(null);
   const [summaryLoading, setSummaryLoading] = useState(true);
   const [summaryError, setSummaryError] = useState("");
+  const [email, setEmail] = useState("");
+  const [callbackDone, setCallbackDone] = useState(false);
   const shippingAddress = useSyncExternalStore(
     subscribeToCheckoutAddress,
     getCheckoutAddress,
@@ -57,9 +68,10 @@ export default function PaymentPage() {
 
     async function loadCheckoutSummary() {
       try {
-        const [cartData, shippingData] = await Promise.all([
+        const [cartData, shippingData, profileResponse] = await Promise.all([
           getCart(),
           getShippingFee(),
+          getMyProfile(),
         ]);
 
         if (cancelled) return;
@@ -74,6 +86,8 @@ export default function PaymentPage() {
 
         setCart(cartData);
         setShippingFee(shippingData.shippingFee);
+        const profile = parseUserProfile(profileResponse);
+        setEmail(sessionStorage.getItem("checkoutContactEmail")?.trim() || profile.email);
         setSummaryError("");
       } catch (err) {
         if (cancelled) return;
@@ -96,93 +110,128 @@ export default function PaymentPage() {
       cancelled = true;
     };
   }, []);
+  useEffect(() => {
+    let cancelled = false;
+
+    async function restoreVoucher() {
+      const storedCode = sessionStorage.getItem("checkoutVoucherCode")?.trim();
+
+      if (!storedCode) return;
+
+      setCheckingVoucher(true);
+
+      try {
+        const result = await checkVoucher(storedCode);
+
+        if (cancelled) return;
+
+        if (result.valid) {
+          const code = result.code || storedCode;
+
+          setAppliedVoucherCode(code);
+          const amount = Number(result.discountValue);
+          setVoucherDiscountValue(Number.isFinite(amount) && amount >= 0 ? amount : null);
+          setVoucherMessage(`Đã áp dụng mã ${code}.`);
+        } else {
+          setAppliedVoucherCode(null);
+          setVoucherDiscountValue(null);
+          setVoucherMessage(result.message || "Mã giảm giá không còn hợp lệ.");
+
+          sessionStorage.removeItem("checkoutVoucherCode");
+        }
+      } catch (err) {
+        if (cancelled) return;
+
+        setAppliedVoucherCode(null);
+        setVoucherDiscountValue(null);
+        setVoucherMessage(
+          err instanceof Error
+            ? err.message
+            : "Không thể kiểm tra lại mã giảm giá.",
+        );
+      } finally {
+        if (!cancelled) {
+          setCheckingVoucher(false);
+        }
+      }
+    }
+
+    void restoreVoucher();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const subtotal = cart?.subtotal ?? 0;
+  const discountEstimate =
+    appliedVoucherCode && voucherDiscountValue !== null
+      ? Math.min(subtotal, voucherDiscountValue)
+      : 0;
   const estimatedTotal =
     cart === null || cart.items.length === 0 || shippingFee === null
       ? null
-      : subtotal + shippingFee;
+      : Math.max(0, subtotal + shippingFee - discountEstimate);
 
-  const handleCheckVoucher = async () => {
-    const code = discountCode.trim();
-
-    if (!code || checkingVoucher) return;
-
-    setCheckingVoucher(true);
-    setVoucherMessage("");
-    setVoucherValid(false);
-
-    try {
-      const result = await checkVoucher(code);
-
-      setVoucherValid(result.valid);
-
-      if (result.valid) {
-        setVoucherMessage(
-          "Mã Voucher hợp lệ. Chưa áp dụng giảm giá vào đơn hàng.",
-        );
-      } else {
-        setVoucherMessage(result.message || "Mã giảm giá không hợp lệ.");
-      }
-    } catch (err) {
-      setVoucherMessage(
-        err instanceof Error ? err.message : "Không thể kiểm tra mã giảm giá.",
-      );
-    } finally {
-      setCheckingVoucher(false);
+  function navigateToConfirmation(result: PlaceOrderResponse) {
+    if (!result.orders?.length) {
+      setOrderError("Chưa xác định được mã đơn. Kiểm tra Đơn hàng của tôi trước khi thử lại.");
+      return;
     }
-  };
+    const ids = result.orders.map((order) => order.id);
+    sessionStorage.setItem("checkoutLastOrder", JSON.stringify({ ids, summary: result.summary }));
+    sessionStorage.removeItem("checkoutVoucherCode");
+    router.push(`/order-confirmation?ids=${ids.join(",")}`);
+  }
 
   const handlePlaceOrder = async () => {
-    if (placingOrder || orderResult) return;
-
+    if (requestInFlight.current || placingOrder || checkingVoucher || orderResult) return;
     setOrderError("");
-
-    if (!shippingAddress) {
-      setOrderError("Vui lòng nhập địa chỉ giao hàng trước khi đặt hàng.");
+    if (!shippingAddress || !email) {
+      setOrderError("Vui lòng nhập địa chỉ và email liên hệ trước khi đặt hàng.");
       return;
     }
-
-    if (paymentMethod !== "COD") {
-      setOrderError(
-        "Hiện tại chỉ hỗ trợ đặt hàng bằng COD. " +
-          "Thanh toán online sẽ được tích hợp sau.",
-      );
+    if (summaryLoading || summaryError || shippingFee === null) {
+      setOrderError("Chưa tải được thông tin thanh toán.");
       return;
     }
-
+    if (voucherMessage && !appliedVoucherCode) {
+      setOrderError("Mã ưu đãi không được xác thực. Quay lại Giao hàng để sửa.");
+      return;
+    }
+    requestInFlight.current = true;
     setPlacingOrder(true);
-
     try {
-      // 1. Kiểm tra giỏ hàng trước khi đặt
-      const cart = await getCart();
-
-      if (!Array.isArray(cart.items)) {
-        throw new Error("Dữ liệu giỏ hàng không hợp lệ.");
-      }
-
-      if (cart.items.length === 0) {
+      const currentCart = await getCart();
+      if (!Array.isArray(currentCart.items) || currentCart.items.length === 0) {
         throw new Error("Giỏ hàng đang trống. Vui lòng thêm sản phẩm.");
       }
-
-      // 2. Tạo đơn hàng COD.
-      // Chưa gửi voucherCode vì chưa có mã hợp lệ
-      // và chưa kiểm chứng response valid: true.
+      // One POST only. A callback failure must not cause a second order POST.
       const result = await placeOrder({
         shippingAddress,
-        paymentMethod: "COD",
+        paymentMethod,
+        ...(appliedVoucherCode ? { voucherCode: appliedVoucherCode } : {}),
       });
-
-      // 3. Backend có thể tách giỏ hàng thành nhiều đơn.
       setOrderResult(result);
-
-      // Không redirect đến /order-confirmation vì
-      // COD chưa đồng nghĩa với đã thanh toán.
+      if (!result.orders?.length) throw new Error("Backend chưa trả mã đơn; kiểm tra Đơn hàng của tôi.");
+      if (paymentMethod === "COD") {
+        navigateToConfirmation(result);
+        return;
+      }
+      // Explicit simulation; NO real bank/e-wallet transfer happens.
+      for (const order of result.orders) {
+        await simulatePaymentCallback(order.id, { success: true });
+        const confirmed = await getMyOrderById(order.id);
+        if (confirmed.paymentStatus !== "PAID") {
+          throw new Error(`Đơn #${order.id} đã tạo nhưng Backend chưa xác nhận PAID.`);
+        }
+      }
+      setCallbackDone(true);
+      navigateToConfirmation(result);
     } catch (err) {
-      setOrderError(
-        err instanceof Error ? err.message : "Không thể tạo đơn hàng.",
-      );
+      setOrderError(err instanceof Error ? err.message : "Không thể tạo đơn hàng.");
     } finally {
+      requestInFlight.current = false;
       setPlacingOrder(false);
     }
   };
@@ -251,7 +300,7 @@ export default function PaymentPage() {
                     Liên hệ
                   </span>
                   <span className="text-xs sm:text-sm text-foreground truncate">
-                    user@example.com
+                    {summaryLoading ? "Đang tải..." : email || "Chưa có email liên hệ"}
                   </span>
                 </div>
                 <Link
@@ -314,9 +363,9 @@ export default function PaymentPage() {
                   { value: "COD", label: "Thanh toán khi nhận hàng (COD)" },
                   {
                     value: "BANK_TRANSFER",
-                    label: "Chuyển khoản ngân hàng (Mô phỏng)",
+                    label: "Chuyển khoản ngân hàng (MÔ PHỎNG)",
                   },
-                  { value: "E_WALLET", label: "Ví điện tử (Mô phỏng)" },
+                  { value: "E_WALLET", label: "Ví điện tử (MÔ PHỎNG)" },
                 ].map((method) => (
                   <label
                     key={method.value}
@@ -340,6 +389,11 @@ export default function PaymentPage() {
               </div>
             </div>
 
+            {paymentMethod !== "COD" && (
+              <p className="rounded-xl border border-border p-4 text-sm text-muted-foreground">
+                Chế độ kiểm thử: sau khi tạo đơn, hệ thống gọi payment-callback với success=true. Không có giao dịch ngân hàng hoặc ví điện tử thật.
+              </p>
+            )}
             <div className="rounded-2xl border border-border bg-card p-5 space-y-3.5">
               <h2 className="text-base sm:text-lg font-bold text-foreground">
                 Thông tin thuế
@@ -432,7 +486,7 @@ export default function PaymentPage() {
                 </p>
 
                 <p className="text-muted-foreground">
-                  Đơn COD đã được ghi nhận, chưa thanh toán.
+                  {callbackDone ? "Backend xác nhận PAID (mô phỏng)." : "Đơn đã được tạo; kiểm tra trạng thái thanh toán trong Đơn hàng của tôi."}
                 </p>
 
                 <Link
@@ -454,14 +508,16 @@ export default function PaymentPage() {
               <button
                 type="button"
                 onClick={() => void handlePlaceOrder()}
-                disabled={placingOrder || orderResult !== null}
+                disabled={placingOrder || orderResult !== null || summaryLoading || checkingVoucher || !!summaryError || !cart?.items.length || !shippingAddress}
                 className="inline-block rounded-xl bg-primary px-7 py-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90 transition-colors shadow-xs text-center disabled:opacity-50"
               >
                 {placingOrder
-                  ? "Đang đặt hàng..."
+                  ? "Đang xử lý..."
                   : orderResult
                     ? "Đã tạo đơn hàng"
-                    : "Đặt hàng"}
+                    : paymentMethod === "COD"
+                      ? "Đặt hàng COD"
+                      : "Đặt hàng & mô phỏng thanh toán"}
               </button>
             </div>
           </div>
@@ -472,37 +528,17 @@ export default function PaymentPage() {
                 Tóm tắt đơn hàng
               </h2>
 
-              <div className="flex items-center gap-4">
-                <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-muted border border-border/40 flex-shrink-0" />
-                <div className="flex-1" />
-              </div>
+              <CheckoutItems items={cart?.items ?? []} />
 
-              <div className="flex items-center gap-2 pt-2">
-                <input
-                  type="text"
-                  value={discountCode}
-                  onChange={(e) => {
-                    setDiscountCode(e.target.value);
-                    setVoucherMessage("");
-                    setVoucherValid(false);
-                  }}
-                  placeholder="Mã ưu đãi"
-                  className="flex-1 rounded-lg border border-input bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-all"
-                />
-                <button
-                  type="button"
-                  onClick={() => void handleCheckVoucher()}
-                  disabled={checkingVoucher || !discountCode.trim()}
-                  className="rounded-lg bg-muted text-muted-foreground hover:bg-muted/80 px-5 py-2.5 text-sm font-medium transition-colors disabled:opacity-50"
-                >
-                  {checkingVoucher ? "Đang kiểm tra..." : "Áp dụng"}
-                </button>
+              <div className="space-y-1 text-sm">
+                <p>Mã ưu đãi: <strong>{checkingVoucher ? "Đang xác thực..." : appliedVoucherCode || "Không áp dụng"}</strong></p>
+                <Link href="/shipping" className="underline underline-offset-2">Sửa mã ưu đãi ở bước Giao hàng</Link>
               </div>
               {voucherMessage && (
                 <p
                   role="status"
                   className={`text-sm ${
-                    voucherValid ? "text-foreground" : "text-destructive"
+                    appliedVoucherCode ? "text-foreground" : "text-destructive"
                   }`}
                 >
                   {voucherMessage}
@@ -537,7 +573,20 @@ export default function PaymentPage() {
                   </span>
                 </div>
               </div>
-
+              {appliedVoucherCode && (
+                <div className="flex items-center justify-between gap-3 text-sm">
+                  <span className="text-foreground">Mã ưu đãi</span>
+                  <span className="font-medium text-foreground">
+                    {appliedVoucherCode}
+                  </span>
+                </div>
+              )}
+              {appliedVoucherCode && (
+                <div className="flex justify-between gap-3 text-sm">
+                  <span>Ưu đãi dự kiến</span>
+                  <span>{voucherDiscountValue === null ? "Chưa xác định" : `-${discountEstimate.toLocaleString("vi-VN")} ₫`}</span>
+                </div>
+              )}
               <div className="pt-4 border-t border-border flex items-center justify-between">
                 <span className="text-base font-bold text-foreground">
                   Tổng dự kiến
@@ -550,6 +599,12 @@ export default function PaymentPage() {
                       : `${estimatedTotal.toLocaleString("vi-VN")} ₫`}
                 </span>
               </div>
+              {appliedVoucherCode && (
+                <p className="text-xs text-muted-foreground">
+                  Ước tính giả định discountValue là số tiền VND cố định.
+                  Backend quyết định số tiền giảm chính thức khi tạo đơn.
+                </p>
+              )}
             </div>
           </div>
         </div>

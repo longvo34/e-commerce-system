@@ -30,6 +30,22 @@ import { getCategories } from "@/services/categories";
 import { Product, Category, CreateProductPayload, UpdateProductPayload } from "@/types";
 import { STATUS_THEME } from "@/constants";
 
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/+$/, "");
+
+function resolveProductImageUrl(imageUrl?: string | null): string | null {
+  if (!imageUrl) return null;
+  if (
+    imageUrl.startsWith("http://") ||
+    imageUrl.startsWith("https://") ||
+    imageUrl.startsWith("data:") ||
+    imageUrl.startsWith("blob:")
+  ) {
+    return imageUrl;
+  }
+  const normalizedPath = imageUrl.startsWith("/") ? imageUrl : `/${imageUrl}`;
+  return API_BASE_URL ? `${API_BASE_URL}${normalizedPath}` : normalizedPath;
+}
+
 export default function ProductsManagementPanel() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -98,15 +114,13 @@ export default function ProductsManagementPanel() {
 
   useEffect(() => {
     fetchProductsList();
-    // Load categories for dropdown
     getCategories()
       .then((cats) => {
         if (Array.isArray(cats) && cats.length > 0) setCategories(cats);
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [fetchProductsList]);
 
-  // Thông báo biến mất sau 3 giây
   useEffect(() => {
     if (successMessage || errorMessage) {
       const timer = setTimeout(() => {
@@ -151,10 +165,10 @@ export default function ProductsManagementPanel() {
       Array.isArray(product.categories) && product.categories.length > 0
         ? product.categories.map((c) => Number(c.id))
         : product.categoryId
-        ? [Number(product.categoryId)]
-        : categories.length > 0
-        ? [categories[0].id]
-        : [];
+          ? [Number(product.categoryId)]
+          : categories.length > 0
+            ? [categories[0].id]
+            : [];
 
     setSelectedCategoryIds(Array.from(new Set(existingCatIds)));
     setFormData({
@@ -290,6 +304,9 @@ export default function ProductsManagementPanel() {
 
     try {
       await deleteProductImage(product.id);
+      setImageModalProduct((prev) =>
+        prev && prev.id === product.id ? { ...prev, imageUrl: undefined } : prev
+      );
       setSuccessMessage("Đã xóa ảnh sản phẩm!");
       fetchProductsList();
     } catch (err: unknown) {
@@ -411,15 +428,17 @@ export default function ProductsManagementPanel() {
               <tbody className="divide-y divide-border">
                 {products.map((p) => {
                   const isOnSale = p.status === "ON_SALE" || p.status === "Đang kinh doanh";
+                  const imageSrc = resolveProductImageUrl(p.imageUrl);
                   return (
                     <tr key={p.id} className="hover:bg-muted/40 transition-colors">
                       {/* Cột Ảnh */}
                       <td className="px-5 py-3">
                         <div className="w-10 h-10 rounded-lg bg-muted border border-border overflow-hidden flex items-center justify-center relative group">
-                          {p.imageUrl ? (
+                          {imageSrc ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
-                              src={p.imageUrl.startsWith("http") ? p.imageUrl : `http://localhost:3000${p.imageUrl}`}
+                              key={imageSrc}
+                              src={imageSrc}
                               alt={p.productName}
                               className="w-full h-full object-cover"
                               onError={(e) => {
@@ -484,16 +503,14 @@ export default function ProductsManagementPanel() {
                       {/* Trạng thái */}
                       <td className="px-5 py-3">
                         <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
-                            isOnSale
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${isOnSale
                               ? STATUS_THEME.SUCCESS.badgeClass
                               : STATUS_THEME.MUTED.badgeClass
-                          }`}
+                            }`}
                         >
                           <span
-                            className={`w-1.5 h-1.5 rounded-full ${
-                              isOnSale ? STATUS_THEME.SUCCESS.dotColor : STATUS_THEME.MUTED.dotColor
-                            }`}
+                            className={`w-1.5 h-1.5 rounded-full ${isOnSale ? STATUS_THEME.SUCCESS.dotColor : STATUS_THEME.MUTED.dotColor
+                              }`}
                           />
                           {isOnSale ? "Đang bán" : "Ngừng bán"}
                         </span>
@@ -524,11 +541,10 @@ export default function ProductsManagementPanel() {
                           <button
                             onClick={() => handleToggleStatus(p)}
                             title={isOnSale ? "Ngừng kinh doanh" : "Mở bán lại"}
-                            className={`p-1.5 rounded-lg border transition-colors ${
-                              isOnSale
+                            className={`p-1.5 rounded-lg border transition-colors ${isOnSale
                                 ? STATUS_THEME.WARNING.outlineBtnClass
                                 : STATUS_THEME.SUCCESS.outlineBtnClass
-                            }`}
+                              }`}
                           >
                             <Power className="w-3.5 h-3.5" />
                           </button>
@@ -643,19 +659,17 @@ export default function ProductsManagementPanel() {
                           type="button"
                           key={`cat-pill-${c.id ?? idx}-${idx}`}
                           onClick={() => toggleCategory(c.id)}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 ${
-                            isSelected
+                          className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 ${isSelected
                               ? "bg-primary text-primary-foreground border-primary shadow-xs"
                               : isInactive
-                              ? "bg-background/50 border-dashed border-border text-muted-foreground hover:bg-muted opacity-70"
-                              : "bg-background border-border text-foreground hover:bg-muted"
-                          }`}
+                                ? "bg-background/50 border-dashed border-border text-muted-foreground hover:bg-muted opacity-70"
+                                : "bg-background border-border text-foreground hover:bg-muted"
+                            }`}
                         >
                           <span>{c.categoryName}</span>
                           <span
-                            className={`text-[10px] font-normal ${
-                              isSelected ? "text-primary-foreground/80" : "text-muted-foreground"
-                            }`}
+                            className={`text-[10px] font-normal ${isSelected ? "text-primary-foreground/80" : "text-muted-foreground"
+                              }`}
                           >
                             #{c.id} {isInactive ? "(Ngừng dùng)" : ""}
                           </span>
@@ -724,20 +738,20 @@ export default function ProductsManagementPanel() {
             <div className="text-xs space-y-2">
               <p className="font-semibold text-muted-foreground">Ảnh hiện tại:</p>
               <div className="w-full h-40 rounded-xl border border-border bg-muted/40 overflow-hidden flex items-center justify-center">
-                {imageModalProduct.imageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={
-                      imageModalProduct.imageUrl.startsWith("http")
-                        ? imageModalProduct.imageUrl
-                        : `http://localhost:3000${imageModalProduct.imageUrl}`
-                    }
-                    alt="Preview"
-                    className="w-full h-full object-contain"
-                  />
-                ) : (
-                  <span className="text-muted-foreground">Chưa có ảnh</span>
-                )}
+                {(() => {
+                  const modalImageSrc = resolveProductImageUrl(imageModalProduct.imageUrl);
+                  return modalImageSrc ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      key={modalImageSrc}
+                      src={modalImageSrc}
+                      alt="Preview"
+                      className="w-full h-full object-contain"
+                    />
+                  ) : (
+                    <span className="text-muted-foreground">Chưa có ảnh</span>
+                  );
+                })()}
               </div>
 
               {imageModalProduct.imageUrl && (

@@ -1,6 +1,11 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import {
+  useState,
+  useRef,
+  useEffect,
+  useSyncExternalStore,
+} from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Search, User, ShoppingBag, Menu, X, LogOut, LayoutDashboard } from "lucide-react";
@@ -9,30 +14,103 @@ interface HeaderProps {
   cartItemCount?: number;
 }
 
+const USER_AUTH_EVENT = "header-auth-change";
+
+function subscribeUserRole(callback: () => void) {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener("storage", callback);
+  window.addEventListener(USER_AUTH_EVENT, callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(USER_AUTH_EVENT, callback);
+  };
+}
+
+function getUserRoleSnapshot(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const storedUser = localStorage.getItem("user");
+    if (!storedUser) return null;
+    const parsed = JSON.parse(storedUser);
+    return typeof parsed?.role === "string" ? parsed.role : null;
+  } catch {
+    return null;
+  }
+}
+
+const NAV_LINKS = [
+  { label: "Tìm kiếm", href: "/products", isSearchTrigger: true },
+  { label: "Sản phẩm", href: "/products" },
+  { label: "Ưu đãi", href: "/promotions" },
+  { label: "Hỗ trợ", href: "/support" },
+];
+
+interface NavLinksProps {
+  variant: "desktop" | "mobile";
+  onSearchTrigger: () => void;
+  onNavigate?: () => void;
+}
+
+function HeaderNavLinks({
+  variant,
+  onSearchTrigger,
+  onNavigate,
+}: NavLinksProps) {
+  return (
+    <>
+      {NAV_LINKS.map((item) => {
+        if (variant === "mobile") {
+          return (
+            <Link
+              key={item.label}
+              href={item.href}
+              onClick={() => {
+                onNavigate?.();
+                if (item.isSearchTrigger) {
+                  onSearchTrigger();
+                }
+              }}
+              className="block px-3 py-2 rounded-md text-base font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+            >
+              {item.label}
+            </Link>
+          );
+        }
+
+        return (
+          <Link
+            key={item.label}
+            href={item.href}
+            onClick={(e) => {
+              if (item.isSearchTrigger) {
+                e.preventDefault();
+                onSearchTrigger();
+              }
+            }}
+            className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+          >
+            {item.label}
+          </Link>
+        );
+      })}
+    </>
+  );
+}
+
 export default function Header({ cartItemCount = 0 }: HeaderProps) {
   const router = useRouter();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [userRole, setUserRole] = useState<string | null>(null);
+  const userRole = useSyncExternalStore(
+    subscribeUserRole,
+    getUserRoleSnapshot,
+    () => null
+  );
 
   const profileMenuRef = useRef<HTMLDivElement>(null);
 
-  // Lấy role của user từ localStorage khi mount
-  useEffect(() => {
-    try {
-      const storedUser = localStorage.getItem("user");
-      if (storedUser) {
-        const parsed = JSON.parse(storedUser);
-        setUserRole(parsed.role || null);
-      }
-    } catch {
-      setUserRole(null);
-    }
-  }, []);
-
-  // Close profile dropdown when clicking outside
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (
@@ -48,13 +126,6 @@ export default function Header({ cartItemCount = 0 }: HeaderProps) {
     };
   }, []);
 
-  const navLinks = [
-    { label: "Tìm kiếm", href: "/products", isSearchTrigger: true },
-    { label: "Sản phẩm", href: "/products" },
-    { label: "Ưu đãi", href: "/promotions" },
-    { label: "Hỗ trợ", href: "/support" },
-  ];
-
   const handleLogout = () => {
     setIsProfileMenuOpen(false);
     setIsMobileMenuOpen(false);
@@ -67,8 +138,12 @@ export default function Header({ cartItemCount = 0 }: HeaderProps) {
 
     // 2. Xóa localStorage
     localStorage.removeItem("accessToken");
+    sessionStorage.removeItem("checkoutContactEmail");
+    sessionStorage.removeItem("checkoutShippingAddress");
+    sessionStorage.removeItem("checkoutVoucherCode");
+    sessionStorage.removeItem("checkoutLastOrder");
     localStorage.removeItem("user");
-    setUserRole(null);
+    window.dispatchEvent(new Event(USER_AUTH_EVENT));
 
     // 3. Chuyển về trang đăng nhập và làm mới dữ liệu
     router.push("/login");
@@ -89,21 +164,10 @@ export default function Header({ cartItemCount = 0 }: HeaderProps) {
           </div>
 
           <nav className="hidden md:flex items-center gap-8 lg:gap-10">
-            {navLinks.map((item) => (
-              <Link
-                key={item.label}
-                href={item.href}
-                onClick={(e) => {
-                  if (item.isSearchTrigger) {
-                    e.preventDefault();
-                    setIsSearchOpen((prev) => !prev);
-                  }
-                }}
-                className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
-              >
-                {item.label}
-              </Link>
-            ))}
+            <HeaderNavLinks
+              variant="desktop"
+              onSearchTrigger={() => setIsSearchOpen((prev) => !prev)}
+            />
           </nav>
 
           {/* Action Icons (Search, User, Cart) */}
@@ -169,8 +233,8 @@ export default function Header({ cartItemCount = 0 }: HeaderProps) {
                   {(userRole === "ADMIN" ||
                     userRole === "PRODUCT_STAFF" ||
                     userRole === "INVENTORY_STAFF") && (
-                    <div className="my-1 border-t border-border" />
-                  )}
+                      <div className="my-1 border-t border-border" />
+                    )}
 
                   <Link
                     href="/profile"
@@ -240,8 +304,10 @@ export default function Header({ cartItemCount = 0 }: HeaderProps) {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                if (searchQuery.trim()) {
-                  window.location.href = `/products?search=${encodeURIComponent(searchQuery.trim())}`;
+                const trimmed = searchQuery.trim();
+                if (trimmed) {
+                  setIsSearchOpen(false);
+                  router.push(`/products?search=${encodeURIComponent(trimmed)}`);
                 }
               }}
               className="relative max-w-xl mx-auto"
@@ -263,21 +329,11 @@ export default function Header({ cartItemCount = 0 }: HeaderProps) {
       {/* Mobile Dropdown Navigation */}
       {isMobileMenuOpen && (
         <div className="md:hidden border-t border-border bg-background px-4 pt-3 pb-6 space-y-2">
-          {navLinks.map((item) => (
-            <Link
-              key={item.label}
-              href={item.href}
-              onClick={() => {
-                setIsMobileMenuOpen(false);
-                if (item.isSearchTrigger) {
-                  setIsSearchOpen(true);
-                }
-              }}
-              className="block px-3 py-2 rounded-md text-base font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-            >
-              {item.label}
-            </Link>
-          ))}
+          <HeaderNavLinks
+            variant="mobile"
+            onNavigate={() => setIsMobileMenuOpen(false)}
+            onSearchTrigger={() => setIsSearchOpen(true)}
+          />
           <div className="pt-2 border-t border-border">
             <Link
               href="/profile"

@@ -1,4 +1,11 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { getProducts } from "@/services/products";
+import { addCartItem } from "@/services/cart";
+import type { Product } from "@/types/product";
+import ProductImage from "@/components/products/ProductImage";
 import {
   ArrowRight,
   ShoppingBag,
@@ -10,10 +17,37 @@ import {
 } from "lucide-react";
 
 export default function HomePage() {
-  const products = Array.from({ length: 8 }, (_, i) => ({
-    id: i + 1,
-    tag: "Mua một lần",
-  }));
+  const [products, setProducts] = useState<Product[]>([]);
+  const [productsLoading, setProductsLoading] = useState(true);
+  const [productsError, setProductsError] = useState("");
+  const [cartStatus, setCartStatus] = useState("");
+  const [addingId, setAddingId] = useState<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void getProducts({ status: "ON_SALE", page: 1, limit: 8 })
+      .then((result) => {
+        if (!active) return;
+        setProducts(Array.isArray(result.items) ? result.items : []);
+      })
+      .catch((err) => { if (active) setProductsError(err instanceof Error ? err.message : "Không tải được sản phẩm."); })
+      .finally(() => { if (active) setProductsLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  async function addHomeItem(product: Product) {
+    if (addingId !== null || product.status !== "ON_SALE" || (product.stock != null && product.stock <= 0)) return;
+    setAddingId(product.id);
+    setCartStatus("");
+    try {
+      await addCartItem({ productId: product.id, quantity: 1 });
+      setCartStatus(`Đã thêm ${product.productName} vào giỏ hàng.`);
+    } catch (err) {
+      setCartStatus(err instanceof Error ? err.message : "Không thể thêm vào giỏ.");
+    } finally { setAddingId(null); }
+  }
+
+  const money = (price: number | string) => Number(price).toLocaleString("vi-VN") + " ₫";
 
   const productGroups = [
     { id: 1, name: "Nhóm 1" },
@@ -122,6 +156,10 @@ export default function HomePage() {
           </div>
         </div>
 
+        {productsLoading && <p role="status">Đang tải sản phẩm...</p>}
+        {productsError && <p role="alert" className="text-destructive">{productsError}</p>}
+        {cartStatus && <p role="status" className="mb-4 text-sm">{cartStatus} <Link className="underline" href="/cart">Xem giỏ hàng</Link></p>}
+        {!productsLoading && !productsError && products.length === 0 && <p>Chưa có sản phẩm đang bán.</p>}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {products.map((item) => (
             <div
@@ -129,19 +167,20 @@ export default function HomePage() {
               className="rounded-2xl border border-border bg-card text-card-foreground p-3 hover:shadow-sm transition-shadow flex flex-col justify-between"
             >
               <div>
-                <div className="aspect-square w-full rounded-xl bg-muted mb-3" />
-                <span className="inline-block rounded-full bg-secondary text-secondary-foreground px-2.5 py-1 text-[11px] font-medium mb-3">
-                  {item.tag}
-                </span>
+                <Link href={`/products/${item.id}`} className="mb-3 block"><ProductImage imageUrl={item.imageUrl} alt={item.productName} className="aspect-square w-full rounded-xl" /></Link>
+                <Link href={`/products/${item.id}`} className="block font-semibold hover:underline">{item.productName}</Link>
+                <p className="mt-2 mb-3 text-sm font-bold">{money(item.price)}</p>
               </div>
               <button
                 type="button"
-                className="flex items-center gap-2 text-foreground hover:opacity-80 transition-opacity w-fit group"
+                onClick={() => void addHomeItem(item)}
+                disabled={addingId !== null || item.status !== "ON_SALE" || (item.stock != null && item.stock <= 0)}
+                className="flex items-center gap-2 text-foreground hover:opacity-80 transition-opacity w-fit group disabled:opacity-50"
               >
                 <span className="w-7 h-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center group-hover:bg-primary/90 transition-colors">
                   <ShoppingBag className="w-3.5 h-3.5" />
                 </span>
-                <span className="text-xs font-medium">Thêm vào giỏ</span>
+                <span className="text-xs font-medium">{addingId === item.id ? "Đang thêm..." : "Thêm vào giỏ"}</span>
               </button>
             </div>
           ))}
@@ -275,15 +314,15 @@ export default function HomePage() {
                   {group.name}
                 </span>
               </div>
-              <button
-                type="button"
+              <Link
+                href="/products"
                 className="flex items-center gap-2 text-foreground hover:opacity-80 transition-opacity w-fit group"
               >
                 <span className="w-7 h-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center group-hover:bg-primary/90 transition-colors">
                   <ShoppingBag className="w-3.5 h-3.5" />
                 </span>
-                <span className="text-xs font-medium">Thêm vào giỏ</span>
-              </button>
+                <span className="text-xs font-medium">Xem sản phẩm</span>
+              </Link>
             </div>
           ))}
         </div>
