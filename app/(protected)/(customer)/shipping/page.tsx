@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { getCart } from "@/services/cart";
+import type { CartItem } from "@/types/cart";
+import CheckoutItems from "@/components/cart/CheckoutItems";
 import { getShippingFee } from "@/services/settings";
 import {
   getMyProfile,
@@ -70,6 +72,7 @@ export default function ShippingPage() {
 
   const [email, setEmail] = useState<string | null>(null);
   const [subtotal, setSubtotal] = useState<number | null>(null);
+  const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [shippingFee, setShippingFee] = useState<number | null>(null);
   const [checkoutLoading, setCheckoutLoading] = useState(true);
   const [checkoutError, setCheckoutError] = useState("");
@@ -96,6 +99,7 @@ export default function ShippingPage() {
 
         setEmail(sessionStorage.getItem("checkoutContactEmail")?.trim() || profile.email);
         setSubtotal(cartResponse.subtotal);
+        setCartItems(cartResponse.items);
         setShippingFee(shippingResponse.shippingFee);
         setCheckoutError("");
       } catch (err) {
@@ -347,15 +351,7 @@ export default function ShippingPage() {
           {/* RIGHT COLUMN: Order Summary Card */}
           <div className="lg:col-span-5">
             <div className="rounded-2xl border border-border bg-card p-6 sm:p-7 space-y-6">
-              {/* Product Preview Row */}
-              <div className="flex items-center gap-4">
-                <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-muted border border-border/40 flex-shrink-0">
-                  <span className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-foreground text-background text-xs font-bold flex items-center justify-center shadow-xs">
-                    1
-                  </span>
-                </div>
-                <div className="flex-1" />
-              </div>
+              <CheckoutItems items={cartItems} />
 
               {/* Discount Code Input */}
               <div className="flex items-center gap-2 pt-2">

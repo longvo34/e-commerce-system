@@ -30,6 +30,7 @@ import { getShippingFee } from "@/services/settings";
 import { getProducts } from "@/services/products";
 import type { VoucherCheckResponse, VoucherItem } from "@/types/voucher";
 import type { Product } from "@/types/product";
+import ProductImage from "@/components/products/ProductImage";
 import { NOTIFICATION_THEME, STATUS_THEME } from "@/constants";
 
 const SAVED_VOUCHERS_KEY = "customerSavedVouchers";
@@ -901,14 +902,7 @@ export default function PromotionsPage() {
                   className="rounded-2xl border border-border bg-card p-4 flex flex-col justify-between gap-3 hover:shadow-xs transition-shadow"
                 >
                   <div>
-                    <Link
-                      href={`/products/${product.id}`}
-                      className="block aspect-square rounded-xl bg-muted border border-border/50 mb-3 flex items-center justify-center text-xs text-muted-foreground px-4 text-center"
-                    >
-                      {product.imageUrl
-                        ? "Xem chi tiết sản phẩm"
-                        : "Chưa có ảnh"}
-                    </Link>
+                    <Link href={`/products/${product.id}`} className="mb-3 block"><ProductImage imageUrl={product.imageUrl} alt={product.productName} className="aspect-square w-full rounded-xl" /></Link>
                     <p className="text-[11px] font-mono text-muted-foreground">
                       {product.skuCode}
                     </p>
@@ -919,7 +913,7 @@ export default function PromotionsPage() {
 
                   <div className="space-y-3">
                     <p className="text-base font-extrabold text-foreground">
-                      {formatPrice(product.price)}
+                      {formatPrice(Number(product.price))}
                     </p>
                     <Link
                       href={`/products/${product.id}`}

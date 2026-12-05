@@ -8,6 +8,7 @@ import { getCart } from "@/services/cart";
 import { getMyOrderById, placeOrder, simulatePaymentCallback } from "@/services/orders";
 import { getMyProfile, parseUserProfile } from "@/services/auth/profile.service";
 import type { CartResponse } from "@/types/cart";
+import CheckoutItems from "@/components/cart/CheckoutItems";
 import { getShippingFee } from "@/services/settings";
 import type { PaymentMethod, PlaceOrderResponse } from "@/types/order";
 import { checkVoucher } from "@/services/vouchers";
@@ -527,10 +528,7 @@ export default function PaymentPage() {
                 Tóm tắt đơn hàng
               </h2>
 
-              <div className="flex items-center gap-4">
-                <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-muted border border-border/40 flex-shrink-0" />
-                <div className="flex-1" />
-              </div>
+              <CheckoutItems items={cart?.items ?? []} />
 
               <div className="space-y-1 text-sm">
                 <p>Mã ưu đãi: <strong>{checkingVoucher ? "Đang xác thực..." : appliedVoucherCode || "Không áp dụng"}</strong></p>

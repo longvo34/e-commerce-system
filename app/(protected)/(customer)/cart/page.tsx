@@ -10,6 +10,7 @@ import {
 } from "@/services/cart";
 
 import type { CartItem } from "@/types/cart";
+import ProductImage from "@/components/products/ProductImage";
 
 export default function CartPage() {
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
@@ -209,7 +210,7 @@ export default function CartPage() {
                     {/* Product Column */}
                     <div className="col-span-6 sm:col-span-5 flex items-center gap-4">
                       {/* Product Image Placeholder */}
-                      <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-muted border border-border/40 flex-shrink-0" />
+                      <ProductImage imageUrl={item.product.imageUrl} alt={item.product.productName} className="h-20 w-20 shrink-0 rounded-2xl sm:h-24 sm:w-24" />
                       <div>
                         <p className="mb-2 text-sm font-semibold text-foreground">
                           {item.product.productName}

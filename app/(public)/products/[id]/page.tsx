@@ -8,6 +8,8 @@ import { getProductById } from "@/services/products";
 import { getCategoryById } from "@/services/categories";
 import { addCartItem } from "@/services/cart";
 import type { Product, Category } from "@/types";
+import ProductImage from "@/components/products/ProductImage";
+import ProductReviews from "@/components/reviews/ProductReviews";
 
 function ProductDetailContent() {
   const params = useParams();
@@ -129,11 +131,11 @@ function ProductDetailContent() {
       setAddingToCart(false);
     }
   }
-  const formatPrice = (price: number) =>
+  const formatPrice = (price: number | string) =>
     new Intl.NumberFormat("vi-VN", {
       style: "currency",
       currency: "VND",
-    }).format(price);
+    }).format(Number(price));
 
   if (loading) {
     return (
@@ -178,13 +180,7 @@ function ProductDetailContent() {
 
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-2">
           {/* Product image area */}
-          <div className="flex aspect-square items-center justify-center rounded-2xl border border-border bg-muted">
-            <p className="text-sm text-muted-foreground">
-              {product.imageUrl
-                ? "Ảnh sản phẩm sẽ được tích hợp sau"
-                : "Sản phẩm chưa có ảnh"}
-            </p>
-          </div>
+          <ProductImage imageUrl={product.imageUrl} alt={product.productName} className="aspect-square w-full rounded-2xl border border-border" />
 
           {/* Product information */}
           <div>
@@ -281,6 +277,8 @@ function ProductDetailContent() {
             </div>
           </div>
         </div>
+
+        <ProductReviews productId={product.id} />
 
         {/* Description */}
         <section className="mt-12 rounded-2xl border border-border bg-card p-6">

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { getProducts } from "@/services/products";
 import { addCartItem } from "@/services/cart";
 import type { Product } from "@/types/product";
+import ProductImage from "@/components/products/ProductImage";
 import {
   ArrowRight,
   ShoppingBag,
@@ -166,7 +167,7 @@ export default function HomePage() {
               className="rounded-2xl border border-border bg-card text-card-foreground p-3 hover:shadow-sm transition-shadow flex flex-col justify-between"
             >
               <div>
-                <Link href={`/products/${item.id}`} className="block aspect-square w-full rounded-xl bg-muted mb-3 p-6 text-center content-center text-muted-foreground">{item.imageUrl ? "Xem chi tiết sản phẩm" : "Chưa có ảnh sản phẩm"}</Link>
+                <Link href={`/products/${item.id}`} className="mb-3 block"><ProductImage imageUrl={item.imageUrl} alt={item.productName} className="aspect-square w-full rounded-xl" /></Link>
                 <Link href={`/products/${item.id}`} className="block font-semibold hover:underline">{item.productName}</Link>
                 <p className="mt-2 mb-3 text-sm font-bold">{money(item.price)}</p>
               </div>
